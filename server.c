@@ -7,45 +7,106 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
-#define MAX_QUIZ_NUMBER 3
-#define MAX_QUESTION_NUMBER 5
-#define MAX_LINE_LENGHT 64
-
 void remove_carriage_return(char* buf)
 {
 	char* c = strchr(buf, '\n');
 	if (c != NULL) *c = '\0';
 }
 
+#define MAX_LINE_LENGHT 64
+#define MAX_PATH_LENGHT 16
+#define MAX_QUIZ_NUMBER 3
+#define MAX_ANSWER_NUMBER 5
+#define MAX_QUESTION_NUMBER 5
+
+
 struct trivia{
-	char theme[MAX_LINE_LENGHT];
-	char quiz [MAX_QUESTION_NUMBER * 2] [MAX_LINE_LENGHT];
+	char theme [MAX_LINE_LENGHT];
+	char questions [MAX_QUESTION_NUMBER] [MAX_LINE_LENGHT];
+	char answers [MAX_ANSWER_NUMBER] [MAX_LINE_LENGHT];
 	FILE* fd;
 };
 
-void trivia_init(struct trivia* q, char path[])
+struct trivia quizzes[MAX_QUIZ_NUMBER];
+
+void trivia_init(struct trivia* quiz, char path[])
 {
 	int i;
-	q->fd = fopen(path, "r");
+	quiz->fd = fopen(path, "r");
 
-	fgets(q->theme, MAX_LINE_LENGHT, q->fd);	
-	remove_carriage_return(q->theme);	
+	fgets(quiz->theme, MAX_LINE_LENGHT, quiz->fd);	
+	remove_carriage_return(quiz->theme);	
 
-	for (i = 0; i < MAX_QUESTION_NUMBER * 2; ++i) 
+	for (i = 0; i < MAX_QUESTION_NUMBER ; ++i) 
 	{
-		fgets(q->quiz[i], MAX_LINE_LENGHT, q->fd);
-		remove_carriage_return(q->quiz[i]);
+		fgets(quiz->questions[i], MAX_LINE_LENGHT, quiz->fd);
+		remove_carriage_return(quiz->questions[i]);
 	}
+
+	for (i = 0; i < MAX_ANSWER_NUMBER ; ++i) 
+	{
+		fgets(quiz->answers[i], MAX_LINE_LENGHT, quiz->fd);
+		remove_carriage_return(quiz->answers[i]);
+	}
+
+	fclose(quiz->fd);
+}
+
+#define MAX_USERNAME_LENGHT 32
+
+enum status {NEW, ONGOING, DONE};
+
+struct player_rank{
+	char username [MAX_USERNAME_LENGHT];
+	int score;
+	enum status s;
+	struct player_rank* next;
+};
+
+struct player{
+	char username [MAX_USERNAME_LENGHT];
+	struct player* next;
+};
+
+struct player* players;
+int* players_counter;
+
+void refresh_screen()
+{
+	struct player* p;
+	int i;
+	
+	system("clear");
+	//print con i temi bellina
+
+	printf("Partecipanti (%d)\n", players_counter);
+	for (p = players; p != NULL; p = p->next) {
+		printf("- %s\n", p->username);
+	}
+
+	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) {
+
+	}
+}
+
+void print_quiz_standings(int quiz_id)
+{
+
 }
 
 int main()
 {
-	struct trivia quizzes[MAX_QUIZ_NUMBER];
-	
-	trivia_init(&quizzes[0], "./quiz0.txt");
-	trivia_init(&quizzes[1], "./quiz1.txt");
-	trivia_init(&quizzes[2], "./quiz2.txt");
+	int i;
+	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) {
+		char file_path[MAX_PATH_LENGHT];
 
+		sprintf(file_path, "./quiz%d.txt", i);
+		trivia_init(&quizzes[i], file_path);
+	}
 	
+	players = NULL;
+	players_counter = (int*)malloc(sizeof(int));
+	*players_counter = 0;
+
 	return 0;
 }
