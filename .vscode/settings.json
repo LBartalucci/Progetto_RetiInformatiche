@@ -1,0 +1,8 @@
+{
+    "files.associations": {
+        "stdlib.h": "c",
+        "time.h": "c",
+        "my_protocol.h": "c",
+        "trivia.h": "c"
+    }
+}
