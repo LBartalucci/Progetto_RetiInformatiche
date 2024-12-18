@@ -2,7 +2,49 @@
 
 struct player* players;
 
-int compare_score(const void* a, const void* b)
+int uname_aviable(char *try)
+{
+    struct player* p;
+	
+	for (p = players; p != NULL; p = p->next) {
+		if (strcmp(p->username, try) == 0)
+			return 0;
+	}
+	return 1;
+}
+
+struct player *player_init(char *username)
+{
+	struct player* p = (struct player*)malloc(sizeof(struct player));
+	int i;
+
+	strcpy(p->username, username);
+	p->next = NULL;
+	
+	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) {
+		p->info[i].score = 0;
+		p->info[i].state = NEW;
+	}
+	return p;
+}
+
+void player_register(char* username)
+{
+	struct player *p, *new_p;
+	new_p = player_init(username);
+
+	if (players == NULL) {
+		players = new_p;
+		return;
+	}
+
+	for(p = players; p->next != NULL; p = p->next);
+	p->next = new_p;
+	return;
+}
+
+
+int compare_score(const void *a, const void *b)
 {
 	const struct tmp_rank* ra = (const struct tmp_rank*)a;
     const struct tmp_rank* rb = (const struct tmp_rank*)b;
@@ -17,7 +59,7 @@ char* generate_standings(int q_id)
 	int i, actual_players = 0;
 
 	for (p = players; p != NULL; p = p->next) {
-		if (p->info[q_id].state == DONE) {
+		if ((p->info[q_id].state == DONE) | (p->info[q_id].state == ONGOING)) {
 			strcpy(tmp_array[actual_players].username, p->username);
 			tmp_array[actual_players].score = p->info[q_id].score;
 			++actual_players;

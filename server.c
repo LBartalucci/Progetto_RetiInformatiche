@@ -3,6 +3,7 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <pthread.h>
 
 #include "player/player.h"
 #include "trivia/trivia.h"
@@ -19,13 +20,13 @@ void refresh_screen()
 	system("clear");
 	
 	printf(	"Trivia Quiz		\n"
-			"-------------------\n"
+			"#-----------------#\n"
 			"Temi:				\n");
 	
 	for (i = 0; i < MAX_QUIZ_NUMBER; ++i)
 		printf("%d - %s			\n", i + 1, quizzes[i].theme);
 	
-	printf("-------------------\n");
+	printf("#-----------------#\n");
 
 	names_buffer[0] = '\0';
 	for (p = players; p != NULL; p = p->next) {
@@ -37,43 +38,113 @@ void refresh_screen()
 	}
 
 	printf(	"Partecipanti (%d)\n"
-			"%s", counter, names_buffer);
+			"%s\n", counter, names_buffer);
 	
-	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) 
+	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) {
 		printf(	"Punteggio %s\n"
-				"%s", quizzes[i].theme, generate_standings(i));	
-				
+				"%s\n", quizzes[i].theme, generate_standings(i));	
+	}
+
+	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) {
+		printf("Quiz %s completato\n", quizzes[i].theme);
+
+		for (p = players; p != NULL; p = p->next) 
+		{
+			if (p->info[i].state == DONE) 
+				printf("- %s\n", p->username);
+		}
+		printf("\n");
+	}
+	printf("#-----------------#\n");				
+}
+
+void handle_client(int* client_sd)
+{
+	char themes_buffer[MAX_QUIZ_NUMBER * (MAX_LINE_LENGHT + 5)];
+	char client_name[MAX_USERNAME_LENGHT];
+	int i, sock = *client_sd;
+
+	for (;;) {
+		my_recv(client_sd, client_name, MAX_USERNAME_LENGHT);
+	
+		if (uname_aviable(client_name) == 1)
+			break;
+
+		char error_buf[MAX_ERROR_LENGHT];
+		strcpy(error_buf, "non univoco");
+		my_send(sock, error_buf, strelen(error_buf));
+	}
+	
+	player_register(client_name);
+
+	themes_buffer[0] = '\0';
+	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) {
+		char formatted_themes[MAX_LINE_LENGHT + 5];
+		sprintf(formatted_themes, "%d - %s\n", i + 1, quizzes[i].theme);
+		strcat(themes_buffer, formatted_themes);
+	}
+
+	my_send(sock, themes_buffer, strlen(themes_buffer));
+	int* choice;
+	
+	my_recv(sock, choice, sizeof(choice));
+	
+}
+
+void my_send(int sd, char* buffer, int buffer_size)
+{
+	int msg_lenght = strlen(buffer);
+
+	send(sd, msg_lenght, sizeof(msg_lenght), 0);
+	send(sd, buffer, msg_lenght, 0);
+}
+
+void my_recv(int sd, char* buffer, int buffer_size)
+{
+	int msg_lenght;
+	recv(sd, &msg_lenght, sizeof(msg_lenght), 0);
+	
+	msg_lenght = ntohl(msg_lenght);
+	
+	do {
+		recv(sd, buffer, msg_lenght, 0);
+	} while(0); //condizione
+
 }
 
 int main()
 {
-	int i;
+
+  	int i, sd, client_sd;
+	struct sockaddr_in my_addr, cl_addr;	
+
+	players = NULL;
+
 	for (i = 0; i < MAX_QUIZ_NUMBER; ++i) {
 		char file_path[MAX_PATH_LENGHT];
 
 		sprintf(file_path, "./quiz/quiz%d.txt", i);
 		trivia_init(&quizzes[i], file_path);
 	}
-	
-	players = NULL;
 
-	struct player *a,*b;
-	a = (struct player *)malloc(sizeof(struct player));
-	b = (struct player *)malloc(sizeof(struct player));
+	sd = socket(AF_INET, SOCK_STREAM, 0);
 	
-	players = b;
-	b->next = a;
-	a->next = NULL;
-	strcpy(a->username, "Lore");
-	strcpy(b->username, "Mario");
-	
-	
-	a->info[0].state=DONE;
-	a->info[0].score = 12;
-	b->info[0].state=DONE;
-	b->info[0].score = 1;
-	
+	my_addr.sin_family = AF_INET;
+	my_addr.sin_port = htons(PORT);
+	inet_pton(AF_INET, "127.0.0.1", &my_addr.sin_addr);
+
+	bind(sd, (struct sockaddr*) &my_addr, sizeof(my_addr));
+	listen(sd, MAX_WAITING_PLAYERS);	
 
 	refresh_screen();
+	for(;;)
+	{	
+		pthread_t tr;
+		size_t len = sizeof(cl_addr);
+        client_sd = accept(sd, (struct sockaddr*)&cl_addr, &len);
+	
+		pthread_create(tr, NULL, handle_client, &client_sd);
+	}
+
 	return 0;
 }

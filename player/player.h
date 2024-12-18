@@ -4,7 +4,7 @@
 
 #include "../utility/utility.h"
 
-enum status {NEW, DONE};
+enum status {NEW, ONGOING, DONE};
 
 struct quiz_data {
 	enum status state;
@@ -22,6 +22,10 @@ struct tmp_rank {
 	int score;
 };
 
+int uname_aviable(char*);
+
+struct player* player_init(char*);
+void player_register(char*);
 
 int compare_score(const void*, const void*);
 char* generate_standings(int);
