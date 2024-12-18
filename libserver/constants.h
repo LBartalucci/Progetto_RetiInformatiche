@@ -1,7 +1,3 @@
-#include <string.h>
-#include <stdlib.h>
-
-
 #define QUIZ_NUMBER 3
 #define ANSWER_NUMBER 5
 #define QUESTION_NUMBER 5
