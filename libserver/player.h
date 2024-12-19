@@ -19,4 +19,4 @@ struct player {
 };
 
 
-char* generate_scoreboard(int);
+char* get_scoreboard(int);

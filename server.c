@@ -56,15 +56,10 @@ void print_state()
 	
 	printf(	"        Trivia Quiz		\n"
 			"#-------------------------#\n"
-			"Temi:						\n");
-	
-	for (i = 0; i < QUIZ_NUMBER; ++i) {
-		printf(	"%d - %s					\n", i + 1, trivia_set[i].theme);
-	}
-		
-			
-	printf(	"#-------------------------#\n"
-			"\nPartecipanti (%d)		\n", *player_counter);
+			"Temi:						\n"
+			"%s							\r"
+			"#-------------------------#\n"
+			"\nPartecipanti (%d)		\n", get_themes(), *player_counter);
 
 	for (p = players; p != NULL; p = p->next) {
 		printf(	" - %s						\n", p->username);
@@ -74,7 +69,7 @@ void print_state()
 
 	for (i = 0; i < QUIZ_NUMBER; ++i) {
 		printf(	"Classifica %s				\n"
-				"%s							\n", trivia_set[i].theme, generate_scoreboard(i));	
+				"%s							\n", trivia_set[i].theme, get_scoreboard(i));	
 	}
 
 	for (i = 0; i < QUIZ_NUMBER; ++i) {
@@ -85,7 +80,7 @@ void print_state()
 				printf(" - %s						\n", p->username);
 			}
 		}
-		printf("\n");
+		printf("				            \n");
 	}
 
 	printf(	"#-------------------------#\n");	

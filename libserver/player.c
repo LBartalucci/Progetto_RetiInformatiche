@@ -3,7 +3,7 @@
 struct player* players;
 int* player_counter;
 
-char* generate_scoreboard(int q_id)
+char* get_scoreboard(int q_id)
 {
 	struct rank_entry {
 		char username[MAX_USERNAME_LENGHT];
@@ -13,7 +13,7 @@ char* generate_scoreboard(int q_id)
 	struct player* p;
 	char* standings;
 	int i, j, actual_players = 0;
-	int ret, byte_written = 0;
+	int ret, bytes_written = 0;
 
 	for (p = players; p != NULL; p = p->next) {
 		if ((p->quizzes[q_id].state == DONE) | (p->quizzes[q_id].state == ONGOING)) {
@@ -43,13 +43,13 @@ char* generate_scoreboard(int q_id)
 	standings = (char*)malloc(sizeof(char) * actual_players * MAX_STANDINGS_LENGHT);
 
 	for (i = 0; i < actual_players; ++i) {
-		ret = sprintf(&standings[byte_written], "- %s %d\n", tmp_rankings[i].username, tmp_rankings[i].score);
+		ret = sprintf(standings + bytes_written, "- %s %d\n", tmp_rankings[i].username, tmp_rankings[i].score);
 
 		if (ret < 0) {
 			//gestione errore
 		}
 
-		byte_written += ret;
+		bytes_written += ret;
 	}
 		
 	return standings;

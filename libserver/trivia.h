@@ -14,5 +14,5 @@ struct trivia {
 
 
 void trivia_init(struct trivia*, char[]);
-
+char* get_themes();
 
