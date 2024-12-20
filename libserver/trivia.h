@@ -14,5 +14,8 @@ struct trivia {
 
 
 void trivia_init(struct trivia*, char[]);
-char* get_themes();
 
+char* get_themes();
+char* get_question(int, int);
+
+int check_answer(int, int, char[]); 

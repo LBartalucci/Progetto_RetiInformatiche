@@ -5,7 +5,7 @@
 #include "constants.h"
 
 
-enum status {NEW, ONGOING, DONE};
+enum status {NEW, ONGOING, DONE, ANY};
 
 struct quiz_info {
 	enum status state;
@@ -19,4 +19,9 @@ struct player {
 };
 
 
+int register_player(char[]);
+
+void update_score(char[], int, int);
+
 char* get_scoreboard(int);
+char* get_target_players(int, enum status);

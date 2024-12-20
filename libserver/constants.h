@@ -1,3 +1,5 @@
+#include <pthread.h>
+
 #define QUIZ_NUMBER 3
 #define ANSWER_NUMBER 5
 #define QUESTION_NUMBER 5
@@ -8,6 +10,6 @@
 #define MAX_ONLINE_PLAYERS 8
 #define MAX_USERNAME_LENGHT 32
 
-// il nome nella classifica ha in più "- " (2 caratteri) e " 00\n" (4 caratteri)
-#define MAX_STANDINGS_LENGHT (MAX_USERNAME_LENGHT + 6)
-
+#define PORT 5678
+#define MAX_WAITING_PLAYERS 8
+#define MAX_ERRORMSG_LENGHT 64

@@ -1,7 +1,7 @@
 #include "trivia.h"
 
 
-struct trivia trivia_set[QUIZ_NUMBER];
+extern struct trivia trivia_set[QUIZ_NUMBER];
 
 
 void trivia_init(struct trivia* quiz, char path[])
@@ -24,14 +24,20 @@ void trivia_init(struct trivia* quiz, char path[])
 
 	for (i = 0; i < ANSWER_NUMBER ; ++i) {
 		fgets(quiz->answers[i], MAX_FILELINE_LENGHT, quiz->fd);
+
+		c = strchr(quiz->answers[i], '\n');
+		if (c != NULL) {
+			*c = '\0';
+		}
 	}
 
 	fclose(quiz->fd);
 }
 
+
 char* get_themes()
 {
-	char* themes = (char*)malloc(sizeof(char) * QUIZ_NUMBER * (MAX_FILELINE_LENGHT + 4));
+	char* themes = (char*)malloc(sizeof(char) * QUIZ_NUMBER * (MAX_FILELINE_LENGHT + 6));
 	int i, ret, bytes_written = 0;
 
     for (i = 0; i < QUIZ_NUMBER; ++i) {
@@ -45,4 +51,18 @@ char* get_themes()
 	}
 
 	return themes;
+}
+
+char* get_question(int theme_id, int question_number)
+{
+    return trivia_set[theme_id].questions[question_number];
+}
+
+int check_answer(int theme_id, int answer_number, char answer[])
+{
+	if (strcmp(trivia_set[theme_id].answers[answer_number], answer) == 0) {
+		return 1;
+	}
+		
+	return 0;
 }

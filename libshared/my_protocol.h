@@ -5,5 +5,5 @@
 #include <netinet/in.h>
 
 
-void my_send(int, char[], int);
-void my_recv(int, char[], int);
+void my_send(int, void*, int);
+void my_recv(int, void*, int);
