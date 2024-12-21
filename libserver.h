@@ -33,10 +33,10 @@ typedef struct {
 	int score;
 } quiz_info;
 
-typedef struct {
+typedef struct player{
 	char name [MAX_USERNAME_LENGHT];
 	quiz_info quizzes [QUIZ_NUMBER];
-	player* next;
+	struct player* next;
 } player;
 
 

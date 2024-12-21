@@ -11,15 +11,27 @@ extern pthread_mutex_t player_list_mutex;
 void check_errors(void *ret, error_code code) 
 {
     switch (code) {
-        case SEND:
+        case SOCKET:
             break;
-        case RECV:
+        case BIND:
             break;
-        case SPRINTF:
+        case LISTEN:
             break;
-        case MALLOC:
+        case ACCEPT:
             break;
-    }
+		case SEND:
+            break;
+		case RECV:
+            break;
+		case SPRINTF:
+            break;
+		case MALLOC:
+            break;
+		case MUTEX_INIT:
+            break;
+		case PTHREAD_CREATE:
+            break;
+	}
 }
 
 void remove_carriage_return(char str[])

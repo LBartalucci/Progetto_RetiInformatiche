@@ -51,7 +51,7 @@ void refresh_screen()
 void* handle_client(void* socket_pointer);
 
 int main()
-{
+{	
 	struct sockaddr_in my_addr;
 	pthread_t tr;
 	int i, ret;
@@ -74,7 +74,7 @@ int main()
 
 		trivia_init(&trivia_set[i], file_path);
 	}
-
+	
 	server_sock = socket(AF_INET, SOCK_STREAM, 0);
 	check_errors(&server_sock, SOCKET);
 	
@@ -89,7 +89,7 @@ int main()
 	check_errors(&ret, LISTEN);
 	
 	refresh_screen();
-	
+
 	for (;;)
 	{
 		client_sock = accept(server_sock, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
@@ -105,6 +105,7 @@ int main()
 
 void* handle_client(void* socket_pointer)
 {
+	/*
 	char error_msg[MAX_ERRORMSG_LENGHT];
 	char username[MAX_USERNAME_LENGHT];
 	char* themes = get_themes();
@@ -132,7 +133,7 @@ void* handle_client(void* socket_pointer)
 		}
 	} while((theme_chioce <= 0) || (theme_chioce >= QUIZ_NUMBER));
 
-	/*
+	
 	for (i = 0; i < QUESTION_NUMBER; ++i) {
 
 		char answer[MAX_FILELINE_LENGHT];
