@@ -5,6 +5,7 @@
         "my_protocol.h": "c",
         "trivia.h": "c",
         "constants.h": "c",
-        "player.h": "c"
+        "player.h": "c",
+        "utils.h": "c"
     }
 }

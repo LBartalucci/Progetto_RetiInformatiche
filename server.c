@@ -11,7 +11,7 @@ pthread_mutex_t player_list_mutex;
 void refresh_screen()
 {
 	char* all_players = get_target_players(-1, ANY);
-	char* themes = get_themes();
+	char* themes = get_themes(NULL, ANY);
 	int i;
 	
 	system("clear");
@@ -105,60 +105,40 @@ int main()
 
 void* handle_client(void* socket_pointer)
 {
-	/*
-	char error_msg[MAX_ERRORMSG_LENGHT];
-	char username[MAX_USERNAME_LENGHT];
-	char* themes = get_themes();
-	int theme_chioce, socket = *((int*)socket_pointer);
-	int i, ret = 0;
+	int socket = *((int*)socket_pointer);
+	int theme, i, ret = 0;
+	char* themes;
+	char name [MAX_USERNAME_LENGHT];
+	char error_msg [MAX_ERRORMSG_LENGHT];
+	player* p;
 	
-	do {
-		my_recv(socket, &username, MAX_USERNAME_LENGHT);
+	my_recv(socket, &name, MAX_USERNAME_LENGHT);
+	p = player_init(name);
 
-		ret = register_player(username);
-		if (ret < 0) {
-			sprintf(error_msg, "username giá in uso\n");
-			my_send(socket, error_msg, strlen(error_msg) + 1);
-		}
-	} while (ret < 0);
+	while ( p == NULL) {
+		strcpy(error_msg, "username non disponibile");
+		
+		my_send(socket, error_msg, strlen(error_msg) + 1);
+		my_recv(socket, &name, MAX_USERNAME_LENGHT);
+
+		p = player_init(name);
+	}
+
+	themes = get_themes(p, NEW);
+	if (themes  == NULL) {
+		// gioco finito per il client
+	}
 
 	my_send(socket, themes, strlen(themes) + 1);
+	my_recv(socket, &theme, sizeof(int));
+	while ((theme <= 0) || (theme > QUIZ_NUMBER) || (p->quizzes[theme].state == DONE)) {
+		strcpy(error_msg, "tema non disponibile");
 
-	do {
-		my_recv(socket, &theme_chioce, sizeof(int));
-
-		if ((theme_chioce <= 0) || (theme_chioce >= QUIZ_NUMBER)) {
-			sprintf(error_msg, "tema non valido\n");
-			my_send(socket, error_msg, strlen(error_msg) + 1);
-		}
-	} while((theme_chioce <= 0) || (theme_chioce >= QUIZ_NUMBER));
-
-	
-	for (i = 0; i < QUESTION_NUMBER; ++i) {
-
-		char answer[MAX_FILELINE_LENGHT];
-		char* question = get_question(theme_chioce, i);
-		char* scoreboard;
-		
-		my_send(socket, question, strlen(question) + 1);
-		my_recv(socket, answer, MAX_FILELINE_LENGHT);
-
-
-		if (strcmp(answer, "show score") == 0) {
-			scoreboard = get_scoreboard(theme_chioce);
-
-			my_send(socket, scoreboard, strlen(scoreboard) + 1);
-			--i;
-			continue;
-		}
-
-		if (strcmp(answer, "endquiz") == 0) {
-			// disconnetti giocatore
-		}
-
-		
+		my_send(socket, error_msg, strlen(error_msg) + 1);
+		my_recv(socket, &theme, sizeof(int));
 	}
-	*/
+
+	//gioca al tema theme
 	return NULL;
 }
 

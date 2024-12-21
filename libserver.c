@@ -8,41 +8,6 @@ extern int *player_counter;
 extern pthread_mutex_t player_list_mutex;
 
 
-void check_errors(void *ret, error_code code) 
-{
-    switch (code) {
-        case SOCKET:
-            break;
-        case BIND:
-            break;
-        case LISTEN:
-            break;
-        case ACCEPT:
-            break;
-		case SEND:
-            break;
-		case RECV:
-            break;
-		case SPRINTF:
-            break;
-		case MALLOC:
-            break;
-		case MUTEX_INIT:
-            break;
-		case PTHREAD_CREATE:
-            break;
-	}
-}
-
-void remove_carriage_return(char str[])
-{ 
-	char* c = strchr(str, '\n');
-	if (c != NULL) {
-		*c = '\0';
-	}
-}
-
-
 void trivia_init(trivia* quiz, char path[])
 {
 	int i;
@@ -63,7 +28,7 @@ void trivia_init(trivia* quiz, char path[])
 	fclose(quiz->fd);
 }
 
-int player_init(char name[])
+player* player_init(char name[])
 {
 	player *p, *q; 
 	player *new_player;
@@ -84,7 +49,7 @@ int player_init(char name[])
 		players = new_player;
 
 		pthread_mutex_unlock(&player_list_mutex);
-		return 1;
+		return new_player;
 	}
 
 	for (p = players; p != NULL; p = p->next) {
@@ -92,27 +57,40 @@ int player_init(char name[])
 			free(new_player);
 			
 			pthread_mutex_unlock(&player_list_mutex);
-			return -1;
+			return NULL;
 		}
 		q = p;
 	}
 	q->next = new_player;
 	pthread_mutex_unlock(&player_list_mutex);
 
-    return 1;
+    return new_player;
 }
 
-char* get_themes()
-{
+char* get_themes(player* p, quiz_state target_state)
+{	
 	int i, ret, bytes_written = 0;
 	char *themes = (char*)malloc(sizeof(char) * QUIZ_NUMBER * (MAX_FILELINE_LENGHT + 6));
 	check_errors(themes, MALLOC);
 
     for (i = 0; i < QUIZ_NUMBER; ++i) {
-		ret = sprintf(themes + bytes_written, "%d - %s\n", i + 1, trivia_set[i].theme);
-		check_errors(&ret, SPRINTF);
-
+		if (p != NULL) {
+			if (p->quizzes[i].state == target_state) {
+				ret = sprintf(themes + bytes_written, "%d - %s\n", i + 1, trivia_set[i].theme);
+				check_errors(&ret, SPRINTF);
+			}
+		} 
+		else {
+			ret = sprintf(themes + bytes_written, "%d - %s\n", i + 1, trivia_set[i].theme);
+			check_errors(&ret, SPRINTF);
+		}
+		
 		bytes_written += ret;
+	}
+
+	if (bytes_written == 0) {
+		free(themes);
+		return NULL;
 	}
 
 	return themes;

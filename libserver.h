@@ -17,8 +17,6 @@
 #define MAX_ONLINE_PLAYERS 8
 #define MAX_WAITING_PLAYERS 8
 
-
-typedef enum {SOCKET, BIND, LISTEN, ACCEPT, SEND, RECV, SPRINTF, MALLOC, MUTEX_INIT, PTHREAD_CREATE} error_code;
 typedef enum  {NEW, ONGOING, DONE, ANY} quiz_state;
 
 typedef struct {
@@ -40,12 +38,9 @@ typedef struct player{
 } player;
 
 
-void check_errors(void*, error_code);
-void remove_carriage_return(char[]);
-
 void trivia_init(trivia*, char[]);
-int player_init(char[]);
-char* get_themes();
+player* player_init(char[]);
+char* get_themes(player*, quiz_state);
 char* get_target_players(int, quiz_state);
 char* get_scoreboard(int);
 
