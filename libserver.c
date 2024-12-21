@@ -125,6 +125,16 @@ char* get_target_players(int theme_id, quiz_state target_state)
 	return target_players;
 }
 
+char* get_question(int theme_id, int question_number)
+{
+    return trivia_set[theme_id].questions[question_number];
+}
+
+char* get_answer(int theme_id, int answer_number)
+{
+    return trivia_set[theme_id].answers[answer_number];
+}
+
 char* get_scoreboard(int theme_id)
 {
 	typedef struct rank_entry {

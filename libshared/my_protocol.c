@@ -1,4 +1,4 @@
-#include "libshared.h"
+#include "my_protocol.h"
 
 void my_send(int socket, void* buffer, int len)
 {

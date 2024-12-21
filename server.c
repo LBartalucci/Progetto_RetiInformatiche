@@ -1,4 +1,4 @@
-#include "libshared.h"
+#include "libshared/my_protocol.h"
 #include "libserver.h"
 
 
@@ -92,10 +92,11 @@ int main()
 
 	for (;;)
 	{
+		int *client_sock_copy = (int*)malloc(sizeof(int));
 		client_sock = accept(server_sock, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
 		check_errors(&ret, ACCEPT);
 
-		ret = pthread_create(&tr, NULL, handle_client, &client_sock);
+		ret = pthread_create(&tr, NULL, handle_client, client_sock_copy);
 		check_errors(&ret, PTHREAD_CREATE);
 	}
 
@@ -105,8 +106,7 @@ int main()
 
 void* handle_client(void* socket_pointer)
 {
-	int socket = *((int*)socket_pointer);
-	int theme, i, ret = 0;
+	int theme, i, socket = *((int*)socket_pointer);
 	char* themes;
 	char name [MAX_USERNAME_LENGHT];
 	char error_msg [MAX_ERRORMSG_LENGHT];
@@ -124,21 +124,59 @@ void* handle_client(void* socket_pointer)
 		p = player_init(name);
 	}
 
-	themes = get_themes(p, NEW);
-	if (themes  == NULL) {
-		// gioco finito per il client
-	}
+	refresh_screen();
+	themes = get_themes(p, NEW); // va messo anche infondo
 
-	my_send(socket, themes, strlen(themes) + 1);
-	my_recv(socket, &theme, sizeof(int));
-	while ((theme <= 0) || (theme > QUIZ_NUMBER) || (p->quizzes[theme].state == DONE)) {
-		strcpy(error_msg, "tema non disponibile");
-
-		my_send(socket, error_msg, strlen(error_msg) + 1);
+	while (themes != NULL) {
+		char guess[MAX_FILELINE_LENGHT];
+		char* scoreboard;
+		
+		my_send(socket, themes, strlen(themes) + 1);
 		my_recv(socket, &theme, sizeof(int));
+		
+		while ((theme <= 0) || (theme > QUIZ_NUMBER) || (p->quizzes[theme].state == DONE)) {
+			strcpy(error_msg, "tema non disponibile");
+
+			my_send(socket, error_msg, strlen(error_msg) + 1);
+			my_recv(socket, &theme, sizeof(int));
+		
+		}
+
+		refresh_screen();
+		
+		p->quizzes[theme].state = ONGOING;//serve mutex?
+
+		for (i = 0; i < QUESTION_NUMBER; ++i) {
+			my_send(socket, get_question(theme, i), MAX_FILELINE_LENGHT);
+			my_recv(socket, &guess, MAX_FILELINE_LENGHT);
+			
+			if (strcmp(guess, "show score") == 0) {
+				scoreboard = get_scoreboard(theme);
+				my_send(socket, scoreboard, strlen(scoreboard) + 1);
+
+				--i;
+			}
+
+			if (strcmp(guess, "endquiz") == 0) {
+				// disconnetti client e scorda tutto
+			}
+
+			if (strcmp(guess, get_answer(theme, i)) == 0) {
+				p->quizzes[i].score++;//serve mutex?
+			}
+
+			refresh_screen();
+			free(scoreboard);
+		}	
+
+		p->quizzes[theme].state = DONE;//serve mutex?
+
+		free(themes);
+		themes = get_themes(p, NEW);
 	}
 
-	//gioca al tema theme
+	free(socket_pointer);
+	// gioco finito per il client
 	return NULL;
 }
 

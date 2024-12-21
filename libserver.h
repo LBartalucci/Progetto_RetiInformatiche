@@ -3,6 +3,8 @@
 #include <string.h>
 #include <pthread.h>
 
+#include "libshared/utils.h"
+
 
 #define QUIZ_NUMBER 3
 #define QUESTION_NUMBER 5
@@ -42,6 +44,8 @@ void trivia_init(trivia*, char[]);
 player* player_init(char[]);
 char* get_themes(player*, quiz_state);
 char* get_target_players(int, quiz_state);
+char* get_question(int, int);
+char* get_answer(int, int);
 char* get_scoreboard(int);
 
 
