@@ -1,17 +1,23 @@
+#include "libserver/player.h"
+#include "libserver/quiz.h"
+#include "libserver/server_constants.h"
 #include "libshared/my_protocol.h"
-#include "libserver.h"
+#include "libshared/shared_constants.h"
+
+#include <pthread.h>
 
 
-trivia trivia_set [QUIZ_NUMBER];
-player* players;
-int* player_counter;
+quiz quizzes [QUIZ_COUNT];
+
+player *player_list;
+int *player_count;
 
 pthread_mutex_t player_list_mutex;
-
+	
 void refresh_screen()
 {
-	char* all_players = get_target_players(-1, ANY);
-	char* themes = get_themes(NULL, ANY);
+	char *all_players = quiz_list_by_state(-1, QUIZ_ANY);
+	char *all_themes = quiz_list_themes(NULL, QUIZ_ANY);
 	int i;
 	
 	system("clear");
@@ -22,22 +28,26 @@ void refresh_screen()
 			"%s							\r"
 			"#-------------------------#\n"
 			"\nPartecipanti (%d)		\n"
-			"%s							\n", themes, *player_counter, all_players);
+			"%s							\n", all_themes, *player_count, all_players);
 
-	for (i = 0; i < QUIZ_NUMBER; ++i) {
-		char* scoreboard = get_scoreboard(i);
+	for (i = 0; i < QUIZ_COUNT; ++i) 
+	{
+		char* current_theme = quiz_fetch_theme(i);
+		char* scoreboard = player_generate_scoreboard(i);
 
 		printf(	"Classifica %s				\n"
-				"%s							\n", trivia_set[i].theme, scoreboard);	
+				"%s							\n", current_theme, scoreboard);	
 
 		free(scoreboard);
 	}
 
-	for (i = 0; i < QUIZ_NUMBER; ++i) {
-		char* target_players = get_target_players(i, DONE);
+	for (i = 0; i < QUIZ_COUNT; ++i) 
+	{
+		char* current_theme = quiz_fetch_theme(i);
+		char* target_players = get_target_players(i, QUIZ_DONE);
 
 		printf(	"Quiz %s completato			\n"
-				"%s							\n", trivia_set[i].theme, target_players);
+				"%s							\n", current_theme, target_players);
 
 		free(target_players);
 	}
@@ -45,59 +55,69 @@ void refresh_screen()
 	printf(	"#-------------------------#\n");	
 
 	free(all_players);
-	free(themes);
+	free(all_themes);
 }
+
+void game_data_init()
+{
+    int ret, i;
+    
+    player_list = NULL;
+    player_count = (int *)malloc(sizeof(int));
+    *player_count = 0;
+
+    ret = pthread_mutex_init(&player_list_mutex, NULL);
+
+
+    for (i = 0; i < QUIZ_COUNT; ++i) 
+	{
+        char file_path[MAX_PATH_LEN];
+
+        ret = spritnf(file_path, "./quiz/quiz%d.txt", i);
+        quiz_load(&quizzes[i], file_path);
+    }
+}
+
+int server_socket_init(struct sockaddr_in *my_addr, size_t *addr_len)
+{
+    int sd = socket(AF_INET, SOCK_STREAM, 0);
+    
+    my_addr->sin_family = AF_INET;
+    my_addr->sin_port = htons(SERVER_PORT);
+    inet_pton(AF_INET, "127.0.0.1", &my_addr->sin_addr);
+
+    bind(sd, (struct sockaddr *)my_addr, *addr_len);
+
+    listen(sd, MAX_PLAYERS_WAITING);
+
+    return sd;
+}
+
 
 void* handle_client(void* socket_pointer);
 
 int main()
 {	
 	struct sockaddr_in my_addr;
-	pthread_t tr;
-	int i, ret;
-	int server_sock, client_sock, addr_len = sizeof(my_addr);
+	size_t addr_len = sizeof(my_addr);
+
+	pthread_t client_thread;
+
+	int ret, listen_sd, client_sd;
 	
-	players = NULL;
-
-	player_counter = (int*)malloc(sizeof(int));
-	check_errors(player_counter, MALLOC);
-
-	*player_counter = 0;
-
-	ret = pthread_mutex_init(&player_list_mutex, 0);
-	check_errors(&ret, MUTEX_INIT);
-
-	for (i = 0; i < QUIZ_NUMBER; ++i) {
-		char file_path [MAX_FILEPATH_LENGHT];
-		ret = sprintf(file_path, "./quiz/quiz%d.txt", i);
-		check_errors(&ret, SPRINTF);
-
-		trivia_init(&trivia_set[i], file_path);
-	}
+	game_data_init();
 	
-	server_sock = socket(AF_INET, SOCK_STREAM, 0);
-	check_errors(&server_sock, SOCKET);
-	
-	my_addr.sin_family = AF_INET;
-	my_addr.sin_port = htons(PORT);
-	inet_pton(AF_INET, "127.0.0.1", &my_addr.sin_addr);
+	listen_sd = server_socket_init(&my_addr, &addr_len);
 
-	ret = bind(server_sock, (struct sockaddr*) &my_addr, addr_len);
-	check_errors(&ret, BIND);
-
-	ret = listen(server_sock, MAX_WAITING_PLAYERS);	
-	check_errors(&ret, LISTEN);
-	
 	refresh_screen();
 
 	for (;;)
 	{
-		int *client_sock_copy = (int*)malloc(sizeof(int));
-		client_sock = accept(server_sock, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
-		check_errors(&ret, ACCEPT);
+		int *client_sd_copy = (int*)malloc(sizeof(int));
+		client_sd = accept(listen_sd, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
 
-		ret = pthread_create(&tr, NULL, handle_client, client_sock_copy);
-		check_errors(&ret, PTHREAD_CREATE);
+		ret = pthread_create(&client_thread, NULL, handle_client, client_sd_copy);
+
 	}
 
 	return 0;
@@ -106,77 +126,79 @@ int main()
 
 void* handle_client(void* socket_pointer)
 {
-	int theme, i, socket = *((int*)socket_pointer);
-	char* themes;
-	char name [MAX_USERNAME_LENGHT];
-	char error_msg [MAX_ERRORMSG_LENGHT];
-	player* p;
+	int socket = *((int*)socket_pointer);
 	
-	my_recv(socket, &name, MAX_USERNAME_LENGHT);
-	p = player_init(name);
+	player *cl_p;
+	char *themes;
+	char name [MAX_NAME_LEN];
+	char error_msg [MAX_ERROR_LEN];
 
-	while ( p == NULL) {
+	free(socket_pointer);
+	
+	my_recv(socket, &name, MAX_NAME_LEN);
+
+	for (cl_p = player_init(name); cl_p == NULL; cl_p = player_init(name)) 
+	{
 		strcpy(error_msg, "username non disponibile");
-		
 		my_send(socket, error_msg, strlen(error_msg) + 1);
-		my_recv(socket, &name, MAX_USERNAME_LENGHT);
 
-		p = player_init(name);
+		my_recv(socket, &name, MAX_NAME_LEN);
 	}
 
 	refresh_screen();
-	themes = get_themes(p, NEW); // va messo anche infondo
 
-	while (themes != NULL) {
-		char guess[MAX_FILELINE_LENGHT];
-		char* scoreboard;
+	for (themes = quiz_list_by_state(cl_p, QUIZ_NEW); themes != NULL; themes = quiz_list_by_state(cl_p, QUIZ_NEW)) 
+	{
+		int i, theme_choice;
 		
 		my_send(socket, themes, strlen(themes) + 1);
-		my_recv(socket, &theme, sizeof(int));
-		
-		while ((theme <= 0) || (theme > QUIZ_NUMBER) || (p->quizzes[theme].state == DONE)) {
-			strcpy(error_msg, "tema non disponibile");
 
+		my_recv(socket, &theme_choice, sizeof(int));
+		while ((theme_choice <= 0) || (theme_choice > QUIZ_COUNT) || (cl_p->quiz_states[theme_choice].state == QUIZ_DONE)) 
+		{
+			strcpy(error_msg, "tema non disponibile");
 			my_send(socket, error_msg, strlen(error_msg) + 1);
-			my_recv(socket, &theme, sizeof(int));
-		
+
+			my_recv(socket, &theme_choice, sizeof(int));
 		}
 
+		player_start_quiz(cl_p, theme_choice);
 		refresh_screen();
-		
-		p->quizzes[theme].state = ONGOING;//serve mutex?
 
-		for (i = 0; i < QUESTION_NUMBER; ++i) {
-			my_send(socket, get_question(theme, i), MAX_FILELINE_LENGHT);
-			my_recv(socket, &guess, MAX_FILELINE_LENGHT);
+		for (i = 0; i < QUESTION_COUNT; ++i) 
+		{
+			char cl_answer[MAX_LINE_LEN];
+			char *scoreboard;
+
+			my_send(socket, quiz_fetch_question(theme_choice, i), MAX_LINE_LEN);
 			
-			if (strcmp(guess, "show score") == 0) {
-				scoreboard = get_scoreboard(theme);
+			my_recv(socket, &cl_answer, MAX_LINE_LEN);
+			
+			if (strcmp(cl_answer, "show score") == 0) 
+			{
+				scoreboard = player_generate_scoreboard(theme_choice);
 				my_send(socket, scoreboard, strlen(scoreboard) + 1);
 
-				--i;
+				free(scoreboard);
 			}
 
-			if (strcmp(guess, "endquiz") == 0) {
-				// disconnetti client e scorda tutto
+			if (strcmp(cl_answer, "endquiz") == 0) 
+			{
+				// fai endquiz
 			}
 
-			if (strcmp(guess, get_answer(theme, i)) == 0) {
-				p->quizzes[i].score++;//serve mutex?
+			if (strcmp(cl_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
+			{
+				player_update_score(cl_p, theme_choice, 1);
+				refresh_screen();
 			}
-
-			refresh_screen();
-			free(scoreboard);
 		}	
-
-		p->quizzes[theme].state = DONE;//serve mutex?
+		player_stop_quiz(cl_p, theme_choice);
+		refresh_screen();
 
 		free(themes);
-		themes = get_themes(p, NEW);
 	}
 
-	free(socket_pointer);
-	// gioco finito per il client
 	return NULL;
 }
 

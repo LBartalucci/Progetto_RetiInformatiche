@@ -1,12 +1,9 @@
 #define QUIZ_COUNT 3
 #define QUESTION_COUNT 5
-#define SERVER_PORT 5678
 
 #define MAX_NAME_LEN 32
 #define MAX_PATH_LEN 32
-#define MAX_LINE_LEN 64
-
-#define MAX_ERROR_LEN 64
 
 #define MAX_PLAYERS_ONLINE 8
 #define MAX_PLAYERS_WAITING 8
+

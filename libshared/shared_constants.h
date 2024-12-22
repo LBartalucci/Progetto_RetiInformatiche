@@ -1,0 +1,4 @@
+#define SERVER_PORT 5678
+
+#define MAX_LINE_LEN 64
+#define MAX_ERROR_LEN 64

@@ -7,6 +7,12 @@
         "constants.h": "c",
         "player.h": "c",
         "utils.h": "c",
-        "typeinfo": "c"
+        "typeinfo": "c",
+        "quiz.h": "c",
+        "stdio.h": "c",
+        "string.h": "c",
+        "pthread.h": "c",
+        "shared_constants.h": "c",
+        "server_constants.h": "c"
     }
 }
