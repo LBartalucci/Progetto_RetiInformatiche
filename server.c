@@ -6,7 +6,6 @@
 
 #include <pthread.h>
 
-
 quiz quizzes [QUIZ_COUNT];
 
 player *player_list;
@@ -16,8 +15,8 @@ pthread_mutex_t player_list_mutex;
 	
 void refresh_screen()
 {
-	char *all_players = quiz_list_by_state(-1, QUIZ_ANY);
-	char *all_themes = quiz_list_themes(NULL, QUIZ_ANY);
+	char *all_players = player_filter_by_state(-1, QUIZ_ANY);
+	char *all_themes = quiz_filter_by_state(NULL, QUIZ_ANY);
 	int i;
 	
 	system("clear");
@@ -44,7 +43,7 @@ void refresh_screen()
 	for (i = 0; i < QUIZ_COUNT; ++i) 
 	{
 		char* current_theme = quiz_fetch_theme(i);
-		char* target_players = get_target_players(i, QUIZ_DONE);
+		char* target_players = player_filter_by_state(i, QUIZ_DONE);
 
 		printf(	"Quiz %s completato			\n"
 				"%s							\n", current_theme, target_players);
@@ -68,12 +67,11 @@ void game_data_init()
 
     ret = pthread_mutex_init(&player_list_mutex, NULL);
 
-
     for (i = 0; i < QUIZ_COUNT; ++i) 
 	{
         char file_path[MAX_PATH_LEN];
 
-        ret = spritnf(file_path, "./quiz/quiz%d.txt", i);
+        ret = sprintf(file_path, "./quiz/quiz%d.txt", i);
         quiz_load(&quizzes[i], file_path);
     }
 }
@@ -93,7 +91,6 @@ int server_socket_init(struct sockaddr_in *my_addr, size_t *addr_len)
     return sd;
 }
 
-
 void* handle_client(void* socket_pointer);
 
 int main()
@@ -102,7 +99,6 @@ int main()
 	size_t addr_len = sizeof(my_addr);
 
 	pthread_t client_thread;
-
 	int ret, listen_sd, client_sd;
 	
 	game_data_init();
@@ -117,7 +113,6 @@ int main()
 		client_sd = accept(listen_sd, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
 
 		ret = pthread_create(&client_thread, NULL, handle_client, client_sd_copy);
-
 	}
 
 	return 0;
@@ -137,9 +132,9 @@ void* handle_client(void* socket_pointer)
 	
 	my_recv(socket, &name, MAX_NAME_LEN);
 
-	for (cl_p = player_init(name); cl_p == NULL; cl_p = player_init(name)) 
+	for (cl_p = player_create(name); cl_p == NULL; cl_p = player_create(name)) 
 	{
-		strcpy(error_msg, "username non disponibile");
+		strcpy(error_msg, "Username non disponibile, riprova");
 		my_send(socket, error_msg, strlen(error_msg) + 1);
 
 		my_recv(socket, &name, MAX_NAME_LEN);
@@ -147,8 +142,8 @@ void* handle_client(void* socket_pointer)
 
 	refresh_screen();
 
-	for (themes = quiz_list_by_state(cl_p, QUIZ_NEW); themes != NULL; themes = quiz_list_by_state(cl_p, QUIZ_NEW)) 
-	{
+	for (themes = quiz_filter_by_state(cl_p, QUIZ_NEW); themes != NULL; themes = quiz_filter_by_state(cl_p, QUIZ_NEW)) 
+	{ 
 		int i, theme_choice;
 		
 		my_send(socket, themes, strlen(themes) + 1);
@@ -156,7 +151,7 @@ void* handle_client(void* socket_pointer)
 		my_recv(socket, &theme_choice, sizeof(int));
 		while ((theme_choice <= 0) || (theme_choice > QUIZ_COUNT) || (cl_p->quiz_states[theme_choice].state == QUIZ_DONE)) 
 		{
-			strcpy(error_msg, "tema non disponibile");
+			strcpy(error_msg, "Tema non disponibile, riprova");
 			my_send(socket, error_msg, strlen(error_msg) + 1);
 
 			my_recv(socket, &theme_choice, sizeof(int));
@@ -168,7 +163,6 @@ void* handle_client(void* socket_pointer)
 		for (i = 0; i < QUESTION_COUNT; ++i) 
 		{
 			char cl_answer[MAX_LINE_LEN];
-			char *scoreboard;
 
 			my_send(socket, quiz_fetch_question(theme_choice, i), MAX_LINE_LEN);
 			
@@ -176,9 +170,10 @@ void* handle_client(void* socket_pointer)
 			
 			if (strcmp(cl_answer, "show score") == 0) 
 			{
-				scoreboard = player_generate_scoreboard(theme_choice);
+				char *scoreboard = player_generate_scoreboard(theme_choice);
 				my_send(socket, scoreboard, strlen(scoreboard) + 1);
 
+				--i;
 				free(scoreboard);
 			}
 

@@ -1,6 +1,9 @@
-#include "libshared/shared_constants.h"
+#ifndef QUIZ_H
+#define QUIZ_H
+
+#include "../libshared/shared_constants.h"
+#include "../libshared/utils.h"
 #include "server_constants.h"
-#include "libshared/utils.h"
 
 #include "player.h"
 
@@ -13,9 +16,11 @@ typedef struct {
 
 
 void quiz_load(quiz* q, const char* path);
-char *quiz_list_by_state(const player*, qstate);
-const char* quiz_fetch_theme(int theme_id);
-const char* quiz_fetch_question(int theme_id, int question_index);
-const char* quiz_fetch_answer(int theme_id, int question_index);
+char* quiz_filter_by_state(player*, qstate);
+char* quiz_fetch_theme(int theme_id);
+char* quiz_fetch_question(int theme_id, int question_index);
+char* quiz_fetch_answer(int theme_id, int question_index);
+
+#endif 
 
 

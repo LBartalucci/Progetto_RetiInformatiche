@@ -1,6 +1,6 @@
 #include "my_protocol.h"
 
-void my_send(int socket, void* buffer, int len)
+void my_send(int socket, char* buffer, int len)
 {
     int byte_sent = 0;
     int ret;
@@ -14,7 +14,7 @@ void my_send(int socket, void* buffer, int len)
     } while (byte_sent < len);
 }
 
-void my_recv(int socket, void* buffer, int len)
+void my_recv(int socket, char* buffer, int len)
 {
     int msg_lenght;
     int ret, byte_read = 0;

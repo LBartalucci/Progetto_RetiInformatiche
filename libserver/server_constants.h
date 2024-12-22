@@ -1,6 +1,8 @@
 #define QUIZ_COUNT 3
 #define QUESTION_COUNT 5
 
+#define SERVER_PORT 5678
+
 #define MAX_NAME_LEN 32
 #define MAX_PATH_LEN 32
 

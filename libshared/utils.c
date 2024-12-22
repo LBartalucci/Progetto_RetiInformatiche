@@ -1,6 +1,6 @@
 #include "utils.h"
 
-
+/*
 void check_errors(void *ret, error_code code) 
 {
     switch (code) {
@@ -28,7 +28,7 @@ void check_errors(void *ret, error_code code)
             break;
 	}
 }
-
+*/
 void remove_carriage_return(char str[])
 { 
 	char* c = strchr(str, '\n');

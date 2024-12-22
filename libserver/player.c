@@ -12,7 +12,7 @@ extern int *player_count;
 extern pthread_mutex_t player_list_mutex;
 
 
-player *player_create(const char *name)
+player* player_create(char *name)
 {
     player *new_player = (player *)malloc(sizeof(player));
 
@@ -79,7 +79,7 @@ void player_update_score(player *p, int theme_id, int points)
     pthread_mutex_unlock(&player_list_mutex);
 }
 
-char *player_list_by_state(int theme_id, qstate target_state)
+char* player_filter_by_state(int theme_id, qstate target_state)
 {
     player *p;
     int i, bytes_written = 0;
@@ -113,7 +113,7 @@ char *player_list_by_state(int theme_id, qstate target_state)
     return target_players;
 }
 
-char *player_generate_scoreboard(int theme_id)
+char* player_generate_scoreboard(int theme_id)
 {
     typedef struct {
         char name[MAX_NAME_LEN];
@@ -139,7 +139,7 @@ char *player_generate_scoreboard(int theme_id)
 
     if (player_ranked == 0)
     {
-        scoreboard = (char *)malloc(sizeof(char));
+        scoreboard = (char *)malloc(sizeof(char) * 2);
         strcpy(scoreboard, " ");
         return scoreboard;
     }
