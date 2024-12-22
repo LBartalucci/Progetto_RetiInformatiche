@@ -24,6 +24,8 @@ void check_errors(void *ret, error_code code)
             break;
 		case PTHREAD_CREATE:
             break;
+            case FILE_OPEN:
+            break;
 	}
 }
 

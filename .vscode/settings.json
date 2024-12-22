@@ -6,6 +6,7 @@
         "trivia.h": "c",
         "constants.h": "c",
         "player.h": "c",
-        "utils.h": "c"
+        "utils.h": "c",
+        "typeinfo": "c"
     }
 }
