@@ -151,10 +151,11 @@ void* handle_client(void* socket_pointer)
     	}
 	}
 	refresh_screen();
+	
 	while (1)
 	{
-		int i;
-		char theme_choice;
+		int i, theme_choice;
+		char choice_buffer[4];//rivedi
 		char *themes;
 		
 		themes = quiz_filter_by_state(cl_p, QUIZ_NEW);
@@ -164,7 +165,7 @@ void* handle_client(void* socket_pointer)
 		}
 		my_send(socket, themes, strlen(themes) + 1);
 
-		my_recv(socket, &theme_choice, sizeof(char)); // rivedi
+		
 		while (1) 
 		{
 			my_recv(socket, &theme_choice, sizeof(char));//rivedi
