@@ -6,50 +6,104 @@
 #include <pthread.h>
 
 
-extern player *player_list;
-extern int *player_count;
+extern player *online_players;
+extern player *offline_players;
+extern int *online_player_count;
 
 extern pthread_mutex_t player_list_mutex;
 
 
 player* player_create(char *name)
 {
-    player *new_player = (player *)malloc(sizeof(player));
+    player *curr, *prev;
+    player *p = (player *)malloc(sizeof(player));
 
-    strcpy(new_player->name, name);
+    strcpy(p->name, name);
     for (int i = 0; i < QUIZ_COUNT; ++i) 
     {
-        new_player->quiz_states[i].state = QUIZ_NEW;
-        new_player->quiz_states[i].score = 0;
+        p->quiz_states[i].state = QUIZ_NEW;
+        p->quiz_states[i].score = 0;
     }
-    new_player->next = NULL;
+    p->next = NULL;
 
     pthread_mutex_lock(&player_list_mutex);
 
-    if (player_list == NULL) 
+    if (online_players == NULL) 
     {
-        player_list = new_player;
+        online_players = p;
     } 
     else 
     {
-        player *p, *q;
-        for (p = player_list; p != NULL; p = p->next) 
+        for (curr = online_players; curr != NULL; curr = p->next) 
         {
             if (strcmp(p->name, name) == 0) 
             {
                 pthread_mutex_unlock(&player_list_mutex);
-                free(new_player);
+                free(p);
                 return NULL; 
             }
-            q = p;
+            prev = curr;
         }
 
-        q->next = new_player;
+        prev->next = p;
     }
-    (*player_count)++;
+    ++(*online_player_count);
     pthread_mutex_unlock(&player_list_mutex);
 
-    return new_player;
+    return p;
+}
+
+player *player_login(char *name)
+{
+    player *curr, *prev = NULL;
+    player *p = NULL;
+
+    pthread_mutex_lock(&player_list_mutex);
+
+    for (curr = offline_players; curr != NULL; curr = curr->next)
+    {
+        if (strcmp(curr->name, name) == 0)
+        {
+            p = (player *)malloc(sizeof(player));
+            p = curr;
+
+            if (prev == NULL)
+            {
+                offline_players = curr->next;
+            }
+            else
+            {
+                prev->next = curr->next;
+            }
+            break;
+        }
+        prev = curr;
+    }
+
+    if (p == NULL)
+    {
+        return NULL;
+    }
+
+    p->next = NULL;
+
+    if (online_players == NULL) 
+    {
+        online_players = p;
+    } 
+    else 
+    {
+        for (curr = online_players; curr != NULL; curr = curr->next) 
+        {
+            prev = curr;
+        }
+
+        prev->next = p;
+    }
+    ++(*online_player_count);
+    pthread_mutex_unlock(&player_list_mutex);
+
+    return p;
 }
 
 void player_start_quiz(player *p, int theme_id)
@@ -79,6 +133,54 @@ void player_update_score(player *p, int theme_id, int points)
     pthread_mutex_unlock(&player_list_mutex);
 }
 
+void player_logout(player* p) 
+{
+    player *curr, *prev = NULL;
+    int i;
+
+    pthread_mutex_lock(&player_list_mutex);
+    for (i = 0; i < QUESTION_COUNT; ++i)
+    {
+        p->quiz_states[i].score = 0;
+    }
+
+    for (curr = online_players; curr != NULL; curr = curr->next)
+    {
+        if (curr == p)
+        {
+            if (prev == NULL)
+            {
+                online_players = curr->next;
+            }
+            else
+            {
+                prev->next = curr->next;
+            }
+            --(*online_player_count);
+            break;
+        }
+        prev = curr;
+    }
+
+    p->next = NULL;
+
+    if (offline_players == NULL) 
+    {
+        offline_players = p;
+    } 
+    else 
+    {
+        for (curr = offline_players; curr != NULL; curr = curr->next) 
+        {
+            prev = curr;
+        }
+
+        prev->next = p;
+    }
+
+    pthread_mutex_unlock(&player_list_mutex);
+}
+
 char* player_filter_by_state(int theme_id, qstate target_state)
 {
     player *p;
@@ -87,7 +189,7 @@ char* player_filter_by_state(int theme_id, qstate target_state)
 
     pthread_mutex_lock(&player_list_mutex);
 
-    for (p = player_list; p != NULL; p = p->next)
+    for (p = online_players; p != NULL; p = p->next)
     {
         if ((target_state == QUIZ_ANY) || (p->quiz_states[theme_id].state == target_state))
         {
@@ -126,7 +228,7 @@ char* player_generate_scoreboard(int theme_id)
     char *scoreboard;
 
     pthread_mutex_lock(&player_list_mutex);
-    for (p = player_list; p != NULL; p = p->next)
+    for (p = online_players; p != NULL; p = p->next)
     {
         if ((p->quiz_states[theme_id].state == QUIZ_ACTIVE) || (p->quiz_states[theme_id].state == QUIZ_DONE))
         {

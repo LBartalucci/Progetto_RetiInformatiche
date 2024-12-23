@@ -22,11 +22,13 @@ typedef struct player {
 } player;
 
 
-player* player_create(char* name);
+player* player_create(char*);
+player* player_login(char*);
 void player_start_quiz(player*, int);
 void player_stop_quiz(player*, int);
 void player_update_score(player*, int, int);
-char* player_filter_by_state(int theme_id, qstate target_state);
-char* player_generate_scoreboard(int theme_id);
+void player_logout(player*);
+char* player_filter_by_state(int, qstate);
+char* player_generate_scoreboard(int);
 
 #endif
