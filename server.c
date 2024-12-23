@@ -4,7 +4,15 @@
 #include "libshared/my_protocol.h"
 #include "libshared/shared_constants.h"
 
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <arpa/inet.h>
 #include <pthread.h>
+
 
 quiz quizzes [QUIZ_COUNT];
 
@@ -115,6 +123,7 @@ int main()
 		int *client_sd_copy = (int*)malloc(sizeof(int));
 		client_sd = accept(listen_sd, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
 
+		*client_sd_copy = client_sd;
 		ret = pthread_create(&client_thread, NULL, handle_client, client_sd_copy);
 	}
 
@@ -135,7 +144,7 @@ void* handle_client(void* socket_pointer)
 	while (1)
 	{
     	my_recv(socket, name, MAX_NAME_LEN);
-
+		printf("sdouiughvwidly\n");
     	if ((cl_p = player_login(name)) != NULL)
     	{
         	break;
@@ -146,16 +155,16 @@ void* handle_client(void* socket_pointer)
     	}
     	else
     	{
-        	strcpy(error_msg, "Username non disponibile, riprova");
+        	strcpy(error_msg, "NON DISPONIBILE");
         	my_send(socket, error_msg, strlen(error_msg) + 1);
     	}
 	}
+	
 	refresh_screen();
 	
 	while (1)
 	{
 		int i, theme_choice;
-		char choice_buffer[4];//rivedi
 		char *themes;
 		
 		themes = quiz_filter_by_state(cl_p, QUIZ_NEW);
@@ -168,10 +177,10 @@ void* handle_client(void* socket_pointer)
 		
 		while (1) 
 		{
-			my_recv(socket, &theme_choice, sizeof(char));//rivedi
+			my_recv(socket, &theme_choice, sizeof(int)); //rivedi
 			if ((theme_choice <= 0) || (theme_choice > QUIZ_COUNT) || (cl_p->quiz_states[theme_choice].state == QUIZ_DONE))
 			{
-				strcpy(error_msg, "Tema non disponibile, riprova");
+				strcpy(error_msg, "NON DISPONIBILE");
 				my_send(socket, error_msg, strlen(error_msg) + 1);
 			}
 			else
@@ -222,4 +231,6 @@ void* handle_client(void* socket_pointer)
 
 	return NULL;
 }
+
+
 

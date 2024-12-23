@@ -2,168 +2,152 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <arpa/inet.h>
-#include <ctype.h>
-#include "my_protocol.h"
-#include "shared_constants.h"
+#include <pthread.h>
 
-void display_menu()
-{
-    printf( "--------------------------\n"
-            "Benvenuto nel Trivia Quiz!\n"
-            "1. Partecipare a un quiz  \n"
-            "2. Uscire                 \n"
-            "--------------------------\n"
-            "Seleziona un'opzione:       " );
-}
 
-void print_received_message(char *buffer)
-{
-    printf("%s\n", buffer);
-}
+#include "libclient/libclient.h"
+#include "libclient/client_constants.h"
+#include "libshared/my_protocol.h"
+#include "libshared/shared_constants.h"
 
-int inputline(char *buf, int n)
+
+void inputline(char *buf, int n)
 {
-    if (fgets(buf, n, stdin))
+    fgets(buf, n, stdin);
+    size_t len = strlen(buf);
+    
+    if ((len > 0) && (buf[len - 1] == '\n'))
     {
-        size_t len = strlen(buf);
-        if (len > 0 && buf[len - 1] == '\n')
-        {
-            buf[len - 1] = '\0';
-            return 0;
-        }
-        else
-        {
-            int ch;
-            do
-            {
-                ch = fgetc(stdin);
-            } while (ch != '\n' && ch != EOF);
-            return 0;
-        }
+        buf[len - 1] = '\0';
     }
-    return -1;
+    else
+    {
+        char ch;
+
+        do {
+            ch = fgetc(stdin);
+        } while (ch != '\n' && ch != EOF);        
+    }
 }
 
-int client_socket_init(int *client_socket, struct sockaddr_in *server_addr, int port)
+void client_sd_init(int *client_sd, struct sockaddr_in *server_addr, int port)
 {
-    *client_socket = socket(AF_INET, SOCK_STREAM, 0);
+    *client_sd = socket(AF_INET, SOCK_STREAM, 0);
 
     memset(server_addr, 0, sizeof(*server_addr));
     server_addr->sin_family = AF_INET;
     server_addr->sin_port = htons(port);
     inet_pton(AF_INET, "127.0.0.1", &server_addr->sin_addr);
-
-    return 0;
 }
 
 int main(int argc, char *argv[])
 {
-    int client_socket;
     struct sockaddr_in server_addr;
-    char buffer[MAX_LINE_LEN];
-    int port;
+    int client_sd, port = atoi(argv[1]);
+    
     int choice;
+    char buffer[MAX_LINE_LEN];
 
-    port = atoi(argv[1]);
+    client_sd_init(&client_sd, &server_addr, port);
+    connect(client_sd, (struct sockaddr *)&server_addr, sizeof(server_addr));
 
-    // Inizializzazione del socket
-    client_socket_init(&client_socket, &server_addr, port);
-
-    // Connessione al server
-    connect(client_socket, (struct sockaddr *)&server_addr, sizeof(server_addr));
-
-    printf("Connesso al server su 127.0.0.1:%d\n", port);
-
-    do
+    printf( "+--------------------------------------+\n"
+            "|      Benvenuto in Trivia Quiz!       |\n"
+            "+--------------------------------------+\n"
+            "1. Inizia un quiz                       \n"
+            "2. Abbandona                            \n");
+    
+    while (1)
     {
-        display_menu();
+        printf( "+--------------------------------------+\n"
+                "Seleziona un'opzione: "                    );
+                
         inputline(buffer, sizeof(buffer));
         choice = atoi(buffer);
-
-        if (choice != 1 && choice != 2)
+        
+        if (choice == 1 || choice == 2)
         {
-            printf("Errore: Opzione non valida. Riprova.\n");
+            break;
         }
-    } while (choice != 1 && choice != 2);
+        
+        printf( "\nOpzione non valida, riprova\n");
+    }
 
+    printf( "+--------------------------------------+\n");
+    
     if (choice == 2)
     {
-        printf("Uscita dal gioco. Grazie per aver giocato!\n");
+        //esci dal gioco
     }
-    else if (choice == 1)
+    else 
     {
-        // Gestione del nickname
         while (1)
         {
-            // Ricezione richiesta nickname
-            my_recv(client_socket, buffer, MAX_LINE_LEN);
-            printf("%s\n", buffer);
+            printf( "Inserisci il tuo nickname: ");
+            inputline(buffer, MAX_NAME_LEN);
+            //verifica che il nome non faccia cacare
 
-            // Invio nickname
-            printf("Inserisci il tuo nickname: ");
-            inputline(buffer, MAX_LINE_LEN);
-            my_send(client_socket, buffer, strlen(buffer) + 1);
+            my_send(client_sd, buffer, strlen(buffer) + 1);
 
-            // Ricezione conferma o richiesta di reinserimento
-            my_recv(client_socket, buffer, MAX_LINE_LEN);
-            if (strcmp(buffer, "Username non disponibile, riprova") == 0)
+            my_recv(client_sd, buffer, MAX_LINE_LEN);
+            if (strcmp(buffer, "NON DISPONIBILE") == 0)
             {
-                printf("Errore: %s\n", buffer);
+                printf( "\nUsername non disponibile, riprova    \n"
+                        "+--------------------------------------+\n");
             }
             else
             {
-                printf("%s\n", buffer);
                 break;
             }
         }
 
-        // Gestione della scelta del tema
+        printf("+--------------------------------------+\n");
+
         while (1)
         {
-            // Ricezione temi disponibili
-            my_recv(client_socket, buffer, MAX_LINE_LEN);
             printf("%s\n", buffer);
 
-            // Invio scelta tema
             printf("Inserisci il numero del tema: ");
             inputline(buffer, MAX_LINE_LEN);
-            my_send(client_socket, buffer, strlen(buffer) + 1);
+            my_send(client_sd, buffer, strlen(buffer) + 1);
 
-            // Ricezione conferma o richiesta di reinserimento
-            my_recv(client_socket, buffer, MAX_LINE_LEN);
-            if (strcmp(buffer, "Tema non disponibile, riprova") == 0)
+            my_recv(client_sd, buffer, MAX_LINE_LEN);
+            if (strcmp(buffer, "NON DISPONIBILE") == 0)
             {
-                printf("Errore: %s\n", buffer);
+                printf( "\nTema non disponibile, riprova        \n"
+                        "+--------------------------------------+\n");
             }
             else
             {
-                printf("%s\n", buffer);
                 break;
             }
         }
 
-        // Gestione del quiz
+        printf("+--------------------------------------+\n");
+
         while (1)
         {
             // Ricezione domanda
-            my_recv(client_socket, buffer, MAX_LINE_LEN);
+            my_recv(client_sd, buffer, MAX_LINE_LEN);
 
             printf("Domanda: %s\n", buffer);
 
             // Risposta alla domanda
             printf("Risposta: ");
             inputline(buffer, MAX_LINE_LEN);
-            my_send(client_socket, buffer, strlen(buffer) + 1);
+            my_send(client_sd, buffer, strlen(buffer) + 1);
 
             // Ricezione feedback
-            my_recv(client_socket, buffer, MAX_LINE_LEN);
+            my_recv(client_sd, buffer, MAX_LINE_LEN);
             printf("%s\n", buffer);
 
             // Controllo se il client vuole vedere la classifica o terminare
             printf("Digita 'show score' per vedere la classifica o 'endquiz' per terminare: ");
             inputline(buffer, MAX_LINE_LEN);
-            my_send(client_socket, buffer, strlen(buffer) + 1);
+            my_send(client_sd, buffer, strlen(buffer) + 1);
 
             if (strcmp(buffer, "endquiz") == 0)
             {
@@ -172,7 +156,7 @@ int main(int argc, char *argv[])
             }
             else if (strcmp(buffer, "show score") == 0)
             {
-                my_recv(client_socket, buffer, MAX_LINE_LEN);
+                my_recv(client_sd, buffer, MAX_LINE_LEN);
                 printf("Classifica:\n%s\n", buffer);
             }
         }

@@ -3,7 +3,6 @@
 
 #define SERVER_PORT 5678
 
-#define MAX_NAME_LEN 32
 #define MAX_PATH_LEN 32
 
 #define MAX_PLAYERS_ONLINE 8

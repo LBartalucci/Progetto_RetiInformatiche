@@ -26,6 +26,7 @@ player* player_create(char *name)
     }
     p->next = NULL;
 
+
     pthread_mutex_lock(&player_list_mutex);
 
     if (online_players == NULL) 
@@ -49,7 +50,7 @@ player* player_create(char *name)
     }
     ++(*online_player_count);
     pthread_mutex_unlock(&player_list_mutex);
-
+    
     return p;
 }
 
@@ -57,7 +58,7 @@ player *player_login(char *name)
 {
     player *curr, *prev = NULL;
     player *p = NULL;
-
+    
     pthread_mutex_lock(&player_list_mutex);
 
     for (curr = offline_players; curr != NULL; curr = curr->next)
@@ -82,6 +83,7 @@ player *player_login(char *name)
 
     if (p == NULL)
     {
+        pthread_mutex_unlock(&player_list_mutex);
         return NULL;
     }
 
