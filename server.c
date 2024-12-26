@@ -42,11 +42,9 @@ void refresh_screen()
 
 	for (i = 0; i < QUIZ_COUNT; ++i) 
 	{
-		char* current_theme = quiz_fetch_theme(i);
 		char* scoreboard = player_generate_scoreboard(i);
 
-		printf(	"Classifica %s				\n"
-				"%s							\n", current_theme, scoreboard);	
+		printf(	"%s							\n", scoreboard);	
 
 		free(scoreboard);
 	}
@@ -170,7 +168,7 @@ void* handle_client(void* socket_pointer)
 	
 	while (1)
 	{
-		int i, theme_choice;
+		int i, theme_choice, question_count;
 		char *themes;
 		
 		themes = quiz_filter_by_state(cl_p, QUIZ_NEW);
@@ -200,6 +198,9 @@ void* handle_client(void* socket_pointer)
 
 		player_start_quiz(cl_p, theme_choice);
 		refresh_screen();
+
+		question_count = QUESTION_COUNT;
+		my_send(socket, &question_count, sizeof(int), BINARY);
 
 		for (i = 0; i < QUESTION_COUNT; ++i) 
 		{
@@ -245,7 +246,10 @@ void* handle_client(void* socket_pointer)
 
 		free(themes);
 	}
-
+	player_logout(cl_p);
+	refresh_screen();
+	
+	pthread_exit(NULL);
 	return NULL;
 }
 

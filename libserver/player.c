@@ -1,4 +1,5 @@
 #include "player.h"
+#include "quiz.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -225,7 +226,8 @@ char* player_generate_scoreboard(int theme_id)
 
     rank_entry player_rankings[MAX_PLAYERS_ONLINE];
     player *p;
-    int i, j, player_ranked = 0, bytes_written = 0;
+    int i, j, player_ranked = 0;
+    int ret, bytes_written = 0;
     char *scoreboard;
 
     pthread_mutex_lock(&player_list_mutex);
@@ -240,13 +242,6 @@ char* player_generate_scoreboard(int theme_id)
     }
     pthread_mutex_unlock(&player_list_mutex);
 
-    if (player_ranked == 0)
-    {
-        scoreboard = (char *)malloc(sizeof(char) * 2);
-        strcpy(scoreboard, " ");
-        return scoreboard;
-    }
-
     for (i = 0; i < player_ranked - 1; i++)
     {
         for (j = i + 1; j < player_ranked; j++)
@@ -260,11 +255,14 @@ char* player_generate_scoreboard(int theme_id)
         }
     }
 
-    scoreboard = (char *)malloc(player_ranked * ( 4 + MAX_NAME_LEN + 4));
+    scoreboard = (char *)malloc((player_ranked * ( 4 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN);
+
+    ret = sprintf(scoreboard + bytes_written, "Classifica %s:\n",   quiz_fetch_theme(theme_id));
+    bytes_written += ret;
 
     for (i = 0; i < player_ranked; i++)
     {
-        int ret = sprintf(scoreboard + bytes_written, "%s - %d\n", player_rankings[i].name, player_rankings[i].score);
+        ret = sprintf(scoreboard + bytes_written, "%s - %d\n", player_rankings[i].name, player_rankings[i].score);
         if (ret < 0)
         {
             free(scoreboard);

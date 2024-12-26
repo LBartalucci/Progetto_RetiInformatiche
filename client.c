@@ -35,7 +35,7 @@ int main(int argc, char *argv[])
     int client_sd, port = atoi(argv[argc - 1]);
     
     int choice;
-    char buffer[MAX_LINE_LEN];
+    char buffer[1024];
 
     client_sd_init(&client_sd, &server_addr, port);
     connect(client_sd, (struct sockaddr *)&server_addr, sizeof(server_addr));
@@ -84,7 +84,7 @@ int main(int argc, char *argv[])
     
     while (1)
     {
-        int i = 0;
+        int i, question_count;
 
         my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);    
         printf( "Temi disponibili:                       \n"
@@ -102,17 +102,25 @@ int main(int argc, char *argv[])
             my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);
         } while(check_feedback(buffer) < 0);
 
-        for (;i < 5; ++i)
+        my_recv(client_sd, &question_count, sizeof(int), BINARY);
+
+        for (i = 0; i < question_count; ++i)
         {
             my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);
             printf("Domanda: %s\n\n", buffer);
-
-            // per ora no showscore
 
             printf("Risposta: ");
             inputline(buffer, MAX_LINE_LEN);
             my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);
 
+            if (strcmp(buffer, "show score") == 0)
+            {
+                my_recv(client_sd, buffer, 1024, TEXT);
+                printf("%s\n", buffer);
+                --i;
+                continue;
+            }
+            
             if (strcmp(buffer, "endquiz") == 0)
             {
                 //fine connessione
