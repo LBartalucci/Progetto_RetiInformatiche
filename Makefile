@@ -1,16 +1,43 @@
+# Compilatore e flag
 CC = gcc
-CFLAGS = -Wall -Ilibserver -Ilibclient -Ilibshared
-LIBSERVER = libserver/player.c libserver/quiz.c
-LIBSHARED = libshared/my_protocol.c libshared/utils.c
-LIBCLIENT = libclient/libclient.c
+CFLAGS = -Wall -Wextra -pedantic -g
 
-all: server client
+# Directory
+LIBCLIENT_DIR = libclient
+LIBSERVER_DIR = libserver
+LIBSHARED_DIR = libshared
 
-server: server.c $(LIBSERVER) $(LIBSHARED)
-	$(CC) $(CFLAGS) -o server server.c $(LIBSERVER) $(LIBSHARED)
+# File sorgente
+CLIENT_SOURCES = $(LIBCLIENT_DIR)/libclient.c client.c $(LIBSHARED_DIR)/libshared.c
+SERVER_SOURCES = $(LIBSERVER_DIR)/player.c $(LIBSERVER_DIR)/quiz.c server.c $(LIBSHARED_DIR)/libshared.c
 
-client: client.c $(LIBCLIENT) $(LIBSHARED)
-	$(CC) $(CFLAGS) -o client client.c $(LIBCLIENT) $(LIBSHARED)
+# File oggetto
+CLIENT_OBJECTS = $(CLIENT_SOURCES:.c=.o)
+SERVER_OBJECTS = $(SERVER_SOURCES:.c=.o)
 
+# Eseguibili
+CLIENT_EXEC = client
+SERVER_EXEC = server
+
+# Regole principali
+all: $(SERVER_EXEC) $(CLIENT_EXEC)
+
+# Regola per il server
+$(SERVER_EXEC): $(SERVER_OBJECTS)
+	$(CC) $(CFLAGS) -o $@ $^
+
+# Regola per il client
+$(CLIENT_EXEC): $(CLIENT_OBJECTS)
+	$(CC) $(CFLAGS) -o $@ $^
+
+# Regola generica per i file oggetto
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Pulizia
 clean:
-	rm -f server client
+	rm -f $(SERVER_OBJECTS) $(CLIENT_OBJECTS) $(SERVER_EXEC) $(CLIENT_EXEC)
+
+# Pulizia approfondita
+deep_clean: clean
+	rm -f *~ $(LIBCLIENT_DIR)/*~ $(LIBSERVER_DIR)/*~ $(LIBSHARED_DIR)/*~

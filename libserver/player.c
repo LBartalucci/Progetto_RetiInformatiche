@@ -35,9 +35,9 @@ player* player_create(char *name)
     } 
     else 
     {
-        for (curr = online_players; curr != NULL; curr = p->next) 
+        for (curr = online_players; curr != NULL; curr = curr->next) 
         {
-            if (strcmp(p->name, name) == 0) 
+            if (strcmp(curr->name, name) == 0) 
             {
                 pthread_mutex_unlock(&player_list_mutex);
                 free(p);
@@ -50,7 +50,6 @@ player* player_create(char *name)
     }
     ++(*online_player_count);
     pthread_mutex_unlock(&player_list_mutex);
-    
     return p;
 }
 
@@ -186,7 +185,7 @@ void player_logout(player* p)
 char* player_filter_by_state(int theme_id, qstate target_state)
 {
     player *p;
-    int i, bytes_written = 0;
+    int bytes_written = 0;
     char *target_players = (char *)malloc(MAX_PLAYERS_ONLINE * (MAX_NAME_LEN + 6));
 
     pthread_mutex_lock(&player_list_mutex);

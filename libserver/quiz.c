@@ -36,7 +36,7 @@ char* quiz_filter_by_state(player *p, qstate target_state)
     int i, bytes_written = 0;
 
     target_themes = malloc(QUIZ_COUNT * (MAX_LINE_LEN + 6)); 
-
+    
     for (i = 0; i < QUIZ_COUNT; ++i)
     {
         if ((p == NULL)  || (p->quiz_states[i].state == target_state))

@@ -16,6 +16,7 @@
         "server_constants.h": "c",
         "client_constants.h": "c",
         "libclient.h": "c",
-        "types.h": "c"
+        "types.h": "c",
+        "libshared.h": "c"
     }
 }

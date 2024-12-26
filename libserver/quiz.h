@@ -1,8 +1,7 @@
 #ifndef QUIZ_H
 #define QUIZ_H
 
-#include "../libshared/shared_constants.h"
-#include "../libshared/utils.h"
+#include "../libshared/libshared.h"
 #include "server_constants.h"
 
 #include "player.h"

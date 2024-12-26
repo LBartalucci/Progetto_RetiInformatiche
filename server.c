@@ -1,7 +1,7 @@
 #include "libserver/player.h"
 #include "libserver/quiz.h"
 #include "libserver/server_constants.h"
-#include "libshared/my_protocol.h"
+#include "libshared/libshared.h"
 #include "libshared/shared_constants.h"
 
 
@@ -70,19 +70,20 @@ void refresh_screen()
 
 void game_data_init()
 {
-    int ret, i;
+    //int ret, 
+	int i;
     
     online_players = NULL;
     online_player_count = (int *)malloc(sizeof(int));
     *online_player_count = 0;
 
-    ret = pthread_mutex_init(&player_list_mutex, NULL);
+    pthread_mutex_init(&player_list_mutex, NULL);
 
     for (i = 0; i < QUIZ_COUNT; ++i) 
 	{
         char file_path[MAX_PATH_LEN];
 
-        ret = sprintf(file_path, "./quiz/quiz%d.txt", i);
+        sprintf(file_path, "./quiz/quiz%d.txt", i);
         quiz_load(&quizzes[i], file_path);
     }
 }
@@ -110,7 +111,8 @@ int main()
 	size_t addr_len = sizeof(my_addr);
 
 	pthread_t client_thread;
-	int ret, listen_sd, client_sd;
+	//int ret, 
+	int listen_sd, client_sd;
 	
 	game_data_init();
 	
@@ -124,7 +126,7 @@ int main()
 		client_sd = accept(listen_sd, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
 
 		*client_sd_copy = client_sd;
-		ret = pthread_create(&client_thread, NULL, handle_client, client_sd_copy);
+		pthread_create(&client_thread, NULL, handle_client, client_sd_copy);
 	}
 
 	return 0;
@@ -137,26 +139,30 @@ void* handle_client(void* socket_pointer)
 	
 	player *cl_p;
 	char name [MAX_NAME_LEN];
-	char error_msg [MAX_ERROR_LEN];
+	char feedback [MAX_ERROR_LEN];
 
 	free(socket_pointer);
 	
 	while (1)
 	{
-    	my_recv(socket, name, MAX_NAME_LEN);
-		printf("sdouiughvwidly\n");
+    	my_recv(socket, name, MAX_NAME_LEN, TEXT);
+		
     	if ((cl_p = player_login(name)) != NULL)
     	{
-        	break;
+        	strcpy(feedback, "OK");
+			my_send(socket, feedback, strlen(feedback) + 1, TEXT);
+			break;
     	}
     	else if ((cl_p = player_create(name)) != NULL)
     	{
-        	break;
+        	strcpy(feedback, "OK");
+			my_send(socket, feedback, strlen(feedback) + 1, TEXT);
+			break;
     	}
     	else
     	{
-        	strcpy(error_msg, "NON DISPONIBILE");
-        	my_send(socket, error_msg, strlen(error_msg) + 1);
+        	strcpy(feedback, "Username non disponibile, riprova");
+        	my_send(socket, feedback, strlen(feedback) + 1, TEXT);
     	}
 	}
 	
@@ -172,20 +178,23 @@ void* handle_client(void* socket_pointer)
 		{
 			break;
 		}
-		my_send(socket, themes, strlen(themes) + 1);
-
+		my_send(socket, themes, strlen(themes) + 1, TEXT);
 		
 		while (1) 
 		{
-			my_recv(socket, &theme_choice, sizeof(int)); //rivedi
-			if ((theme_choice <= 0) || (theme_choice > QUIZ_COUNT) || (cl_p->quiz_states[theme_choice].state == QUIZ_DONE))
+			my_recv(socket, &theme_choice, sizeof(int), BINARY); 
+			--theme_choice;
+
+			if ((theme_choice >= 0) && (theme_choice < QUIZ_COUNT) && (cl_p->quiz_states[theme_choice].state != QUIZ_DONE))
 			{
-				strcpy(error_msg, "NON DISPONIBILE");
-				my_send(socket, error_msg, strlen(error_msg) + 1);
+				strcpy(feedback, "OK");
+				my_send(socket, feedback, strlen(feedback) + 1, TEXT);
+				break;
 			}
 			else
 			{
-				break;
+				strcpy(feedback, "Tema non disponibile, riprova");
+				my_send(socket, feedback, strlen(feedback) + 1, TEXT);
 			}
 		}
 
@@ -196,32 +205,40 @@ void* handle_client(void* socket_pointer)
 		{
 			char cl_answer[MAX_LINE_LEN];
 
-			my_send(socket, quiz_fetch_question(theme_choice, i), MAX_LINE_LEN);
-			
-			my_recv(socket, cl_answer, MAX_LINE_LEN);
-			
+			my_send(socket, quiz_fetch_question(theme_choice, i), MAX_LINE_LEN, TEXT);
+			my_recv(socket, cl_answer, MAX_LINE_LEN, TEXT);
+		
 			if (strcmp(cl_answer, "show score") == 0) 
 			{
 				char *scoreboard = player_generate_scoreboard(theme_choice);
-				my_send(socket, scoreboard, strlen(scoreboard) + 1);
+				my_send(socket, scoreboard, strlen(scoreboard) + 1, TEXT);
 
 				--i;
 				free(scoreboard);
+				continue;
 			}
 
 			if (strcmp(cl_answer, "endquiz") == 0) 
 			{
 				player_stop_quiz(cl_p, theme_choice);
 				player_logout(cl_p);
+				
+				refresh_screen();
 
-				//fine connessione
+				pthread_exit(NULL);
 			}
+
+			strcpy(feedback, "Risposta sbagliata");
 
 			if (strcmp(cl_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
 			{
 				player_update_score(cl_p, theme_choice, 1);
 				refresh_screen();
+
+				strcpy(feedback, "Risposta corretta");
 			}
+
+			my_send(socket, feedback, strlen(feedback) + 1, TEXT);
 		}	
 		player_stop_quiz(cl_p, theme_choice);
 		refresh_screen();
