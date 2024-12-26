@@ -1,5 +1,5 @@
 #include "player.h"
-#include "quiz.h"
+#include "trivia.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -187,7 +187,7 @@ char* player_filter_by_state(int theme_id, qstate target_state)
 {
     player *p;
     int bytes_written = 0;
-    char *target_players = (char *)malloc(MAX_PLAYERS_ONLINE * (MAX_NAME_LEN + 6));
+    char *target_players = (char *)malloc(MAX_PLAYERS_ONLINE * (3 + MAX_NAME_LEN + 1));
 
     pthread_mutex_lock(&player_list_mutex);
 
@@ -195,7 +195,7 @@ char* player_filter_by_state(int theme_id, qstate target_state)
     {
         if ((target_state == QUIZ_ANY) || (p->quiz_states[theme_id].state == target_state))
         {
-            int ret = sprintf(target_players + bytes_written, "- %s\n", p->name);
+            int ret = sprintf(target_players + bytes_written, " - %s\n", p->name);
             if (ret < 0)
             {
                 pthread_mutex_unlock(&player_list_mutex);
@@ -255,14 +255,14 @@ char* player_generate_scoreboard(int theme_id)
         }
     }
 
-    scoreboard = (char *)malloc((player_ranked * ( 4 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN);
+    scoreboard = (char *)malloc((player_ranked * ( 5 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN);
 
-    ret = sprintf(scoreboard + bytes_written, "Classifica %s:\n",   quiz_fetch_theme(theme_id));
+    ret = sprintf(scoreboard + bytes_written, " Classifica %s\n",   quiz_fetch_theme(theme_id));
     bytes_written += ret;
 
     for (i = 0; i < player_ranked; i++)
     {
-        ret = sprintf(scoreboard + bytes_written, "%s - %d\n", player_rankings[i].name, player_rankings[i].score);
+        ret = sprintf(scoreboard + bytes_written, " %s - %d\n", player_rankings[i].name, player_rankings[i].score);
         if (ret < 0)
         {
             free(scoreboard);

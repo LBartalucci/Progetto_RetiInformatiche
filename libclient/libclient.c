@@ -9,15 +9,6 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
-void clear_stdin()
-{
-    char ch;
-
-    do {
-        ch = fgetc(stdin);
-    } while (ch != '\n' && ch != EOF);   
-}
-
 void inputline(char *buf, int n)
 {
     fgets(buf, n, stdin);
@@ -29,12 +20,15 @@ void inputline(char *buf, int n)
     }
     else
     {
-        clear_stdin();    
+        char ch;
+        do {
+            ch = fgetc(stdin);
+        } while (ch != '\n' && ch != EOF);     
     }
 }
 
 
-void client_sd_init(int *client_sd, struct sockaddr_in *server_addr, int port)
+void client_socket_init(int *client_sd, struct sockaddr_in *server_addr, int port)
 {
     *client_sd = socket(AF_INET, SOCK_STREAM, 0);
 

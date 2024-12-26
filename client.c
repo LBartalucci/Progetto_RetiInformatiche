@@ -13,124 +13,141 @@
 #include "libshared/libshared.h"
 #include "libshared/shared_constants.h"
 
-int check_feedback(char *buf)
+int client_socket;
+char buffer [BUFFER_SIZE];
+
+int check_feedback(char *buf) 
 {
-    if (strcmp(buf, "OK") != 0)
+    if (strcmp(buf, "OK") != 0) 
     {
-        printf( "\n%s                                    \n"
-                "+--------------------------------------+\n", buf);
-        
+        printf( "\n%s\n"
+                BIG_SEPARATOR, buf);
         return -1;
     }
-    else
+    
+    printf(BIG_SEPARATOR);
+    return 1;
+}
+
+void start_quiz() 
+{
+    int question_count, i = 0;
+
+    my_recv(client_socket, &question_count, sizeof(int), BINARY);
+
+    while (i < question_count) 
     {
-        printf( "+--------------------------------------+\n");
-        return 1;
+        my_recv(client_socket, buffer, BUFFER_SIZE, TEXT);
+        
+        printf(" Domanda: %s\n\n Risposta: ", buffer);
+        inputline(buffer, BUFFER_SIZE);
+
+        my_send(client_socket, buffer, strlen(buffer) + 1, TEXT);
+
+        if (strcmp(buffer, "show score") == 0) 
+        {
+            my_recv(client_socket, buffer, BUFFER_SIZE, TEXT);
+            printf( SMALL_SEPARATOR
+                    "%s\n"
+                    SMALL_SEPARATOR, buffer);
+            
+        
+            continue;
+        }
+
+        if (strcmp(buffer, "endquiz") == 0) 
+        {
+            exit(EXIT_SUCCESS);
+        }
+
+        my_recv(client_socket, buffer, BUFFER_SIZE, TEXT);
+        printf("\n%s\n", buffer);
+
+        ++i;
+        printf(((i == question_count)? BIG_SEPARATOR : SMALL_SEPARATOR));
     }
 }
+
+
 
 int main(int argc, char *argv[])
 {
     struct sockaddr_in server_addr;
-    int client_sd, port = atoi(argv[argc - 1]);
-    
-    int choice;
-    char buffer[1024];
+    int port;
 
-    client_sd_init(&client_sd, &server_addr, port);
-    connect(client_sd, (struct sockaddr *)&server_addr, sizeof(server_addr));
+    port = atoi(argv[argc - 1]);
+    client_socket_init(&client_socket, &server_addr, port);
 
-    printf( "+--------------------------------------+\n"
-            "|      Benvenuto in Trivia Quiz!       |\n"
-            "+--------------------------------------+\n"
-            "1. Inizia un quiz                       \n"
-            "2. Abbandona                            \n"
-            "+--------------------------------------+\n");
+    connect(client_socket, (struct sockaddr *)&server_addr, sizeof(server_addr));
+
+    printf( BIG_SEPARATOR
+            "|       Benvenuto in Trivia Quiz!      |\n"
+            BIG_SEPARATOR
+            " Menù:\n"
+            " 1. Inizia un quiz\n"
+            " 2. Abbandona\n"
+            BIG_SEPARATOR);
     
     while (1)
     {
-        printf( "Seleziona un'opzione: ");
-                
-        inputline(buffer, sizeof(buffer));
+        int choice;
+        
+        printf( " Seleziona un'opzione: ");
+        inputline(buffer, BUFFER_SIZE);
+        
         choice = atoi(buffer);
         
-        if (choice == 1 || choice == 2)
+        if (choice == 2 )
+        {
+            exit(EXIT_SUCCESS);
+        } else if (choice == 1)
         {
             break;
         }
-        
-        printf( "\nOpzione non disponibile, riprova      \n"
-                "+--------------------------------------+\n");
+
+        printf( "\n Opzione non disponibile, riprova\n" 
+                BIG_SEPARATOR);
     }
 
-    printf("+--------------------------------------+\n");
-    
-    if (choice == 2)
-    {
-        exit(EXIT_SUCCESS);
-        //segnala al client
-    }
+    printf(BIG_SEPARATOR);
     
     do {
-        printf( "Inserisci il tuo nickname: ");
+        printf( " Inserisci il tuo nickname: ");
         inputline(buffer, MAX_NAME_LEN);
         //verifica che il nome non faccia cacare
 
-        my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);
+        my_send(client_socket, buffer, strlen(buffer) + 1, TEXT);
 
-        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);
+        my_recv(client_socket, buffer, MAX_LINE_LEN, TEXT);
     } while (check_feedback(buffer) < 0);
 
     
     while (1)
     {
-        int i, question_count;
+        my_recv(client_socket, buffer, MAX_LINE_LEN, TEXT);   
 
-        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);    
-        printf( "Temi disponibili:                       \n"
-                "%s                                      \r"
-                "+--------------------------------------+\n", buffer);
+        if (strcmp(buffer, " ") == 0)
+        {
+            break;
+        }
+
+        printf( " Temi disponibili:\n"
+                "%s\r"
+                BIG_SEPARATOR, buffer   );
         
         do {
             int theme_choice;
+            printf(" Inserisci il numero del tema: ");
+            inputline(buffer, BUFFER_SIZE);
             
-            printf("Inserisci il numero del tema: ");
-            scanf("%d", &theme_choice);
-            clear_stdin();
-            my_send(client_sd, &theme_choice, sizeof(int), BINARY);
-
-            my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);
+            theme_choice = atoi(buffer);
+            
+            my_send(client_socket, &theme_choice, sizeof(int), BINARY);
+            my_recv(client_socket, buffer, MAX_LINE_LEN, TEXT);
         } while(check_feedback(buffer) < 0);
 
-        my_recv(client_sd, &question_count, sizeof(int), BINARY);
-
-        for (i = 0; i < question_count; ++i)
-        {
-            my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);
-            printf("Domanda: %s\n\n", buffer);
-
-            printf("Risposta: ");
-            inputline(buffer, MAX_LINE_LEN);
-            my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);
-
-            if (strcmp(buffer, "show score") == 0)
-            {
-                my_recv(client_sd, buffer, 1024, TEXT);
-                printf("%s\n", buffer);
-                --i;
-                continue;
-            }
-            
-            if (strcmp(buffer, "endquiz") == 0)
-            {
-                //fine connessione
-                exit(1);
-            }
-            
-            my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);
-            printf("%s\n", buffer);
-        }
+        start_quiz();
     }
-    
+   
     return 0;
 }

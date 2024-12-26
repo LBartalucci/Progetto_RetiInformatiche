@@ -1,43 +1,37 @@
-# Compilatore e flag
+# Variabili
 CC = gcc
-CFLAGS = -Wall -Wextra -pedantic -g
+CFLAGS = -Wall -g
+LIBS = -lpthread # Aggiorna se hai librerie aggiuntive
+OBJ_DIR = obj
 
-# Directory
-LIBCLIENT_DIR = libclient
-LIBSERVER_DIR = libserver
-LIBSHARED_DIR = libshared
+# Sorgenti
+CLIENT_SRC = client.c libclient/libclient.c libshared/libshared.c
+SERVER_SRC = server.c libserver/player.c libserver/trivia.c libshared/libshared.c
+SHARED_SRC = libshared/libshared.c
 
-# File sorgente
-CLIENT_SOURCES = $(LIBCLIENT_DIR)/libclient.c client.c $(LIBSHARED_DIR)/libshared.c
-SERVER_SOURCES = $(LIBSERVER_DIR)/player.c $(LIBSERVER_DIR)/quiz.c server.c $(LIBSHARED_DIR)/libshared.c
+# Oggetti
+CLIENT_OBJ = $(patsubst %.c, $(OBJ_DIR)/%.o, $(CLIENT_SRC))
+SERVER_OBJ = $(patsubst %.c, $(OBJ_DIR)/%.o, $(SERVER_SRC))
 
-# File oggetto
-CLIENT_OBJECTS = $(CLIENT_SOURCES:.c=.o)
-SERVER_OBJECTS = $(SERVER_SOURCES:.c=.o)
+# Target di default
+all: client server
 
-# Eseguibili
-CLIENT_EXEC = client
-SERVER_EXEC = server
+# Compilazione del client
+client: $(CLIENT_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
 
-# Regole principali
-all: $(SERVER_EXEC) $(CLIENT_EXEC)
+# Compilazione del server
+server: $(SERVER_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
 
-# Regola per il server
-$(SERVER_EXEC): $(SERVER_OBJECTS)
-	$(CC) $(CFLAGS) -o $@ $^
-
-# Regola per il client
-$(CLIENT_EXEC): $(CLIENT_OBJECTS)
-	$(CC) $(CFLAGS) -o $@ $^
-
-# Regola generica per i file oggetto
-%.o: %.c
+# Regola generica per creare gli oggetti
+$(OBJ_DIR)/%.o: %.c
+	@mkdir -p $(dir $@) # Crea directory se non esiste
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Pulizia
+# Pulizia dei file generati
 clean:
-	rm -f $(SERVER_OBJECTS) $(CLIENT_OBJECTS) $(SERVER_EXEC) $(CLIENT_EXEC)
+	rm -rf $(OBJ_DIR) client server
 
-# Pulizia approfondita
-deep_clean: clean
-	rm -f *~ $(LIBCLIENT_DIR)/*~ $(LIBSERVER_DIR)/*~ $(LIBSHARED_DIR)/*~
+# Ricompila tutto
+rebuild: clean all

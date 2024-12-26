@@ -1,7 +1,7 @@
 
 #include <netinet/in.h>
-void clear_stdin();
 void inputline(char *, int );
 
 
-void client_sd_init(int *, struct sockaddr_in *, int );
+void client_socket_init(int *, struct sockaddr_in *, int );
+

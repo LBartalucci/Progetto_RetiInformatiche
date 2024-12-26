@@ -1,4 +1,4 @@
-#include "quiz.h"
+#include "trivia.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -35,13 +35,13 @@ char* quiz_filter_by_state(player *p, qstate target_state)
     char *target_themes;
     int i, bytes_written = 0;
 
-    target_themes = malloc(QUIZ_COUNT * (MAX_LINE_LEN + 6)); 
+    target_themes = malloc(QUIZ_COUNT * ( 6 + MAX_LINE_LEN + 1)); 
     
     for (i = 0; i < QUIZ_COUNT; ++i)
     {
         if ((p == NULL)  || (p->quiz_states[i].state == target_state))
         {
-            int ret = sprintf(target_themes + bytes_written, "%d - %s\n", i + 1, quizzes[i].theme);
+            int ret = sprintf(target_themes + bytes_written, " %d - %s\n", i + 1, quizzes[i].theme);
             bytes_written += ret;
         }
     }

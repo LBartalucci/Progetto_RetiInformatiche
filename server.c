@@ -1,5 +1,5 @@
 #include "libserver/player.h"
-#include "libserver/quiz.h"
+#include "libserver/trivia.h"
 #include "libserver/server_constants.h"
 #include "libshared/libshared.h"
 #include "libshared/shared_constants.h"
@@ -32,19 +32,20 @@ void refresh_screen()
 	
 	system("clear");
 	
-	printf(	"        Trivia Quiz		\n"
-			"#-------------------------#\n"
-			"Temi:						\n"
-			"%s							\r"
-			"#-------------------------#\n"
-			"\nPartecipanti (%d)		\n"
-			"%s							\n", all_themes, *online_player_count, all_players);
+	printf(	BIG_SEPARATOR
+			"|             Trivia Quiz              |\n"
+			BIG_SEPARATOR
+			" Temi:									 \n"
+			"%s										 \r"
+			BIG_SEPARATOR
+			"\n Partecipanti (%d)					 \n"
+			"%s										 \n", all_themes, *online_player_count, all_players);
 
 	for (i = 0; i < QUIZ_COUNT; ++i) 
 	{
 		char* scoreboard = player_generate_scoreboard(i);
 
-		printf(	"%s							\n", scoreboard);	
+		printf(	"%s\n", scoreboard);	
 
 		free(scoreboard);
 	}
@@ -54,13 +55,13 @@ void refresh_screen()
 		char* current_theme = quiz_fetch_theme(i);
 		char* target_players = player_filter_by_state(i, QUIZ_DONE);
 
-		printf(	"Quiz %s completato			\n"
-				"%s							\n", current_theme, target_players);
+		printf(	" Quiz %s completato\n"
+				"%s					\n", current_theme, target_players);
 
 		free(target_players);
 	}
 
-	printf(	"#-------------------------#\n");	
+	printf(	BIG_SEPARATOR);	
 
 	free(all_players);
 	free(all_themes);
@@ -159,7 +160,7 @@ void* handle_client(void* socket_pointer)
     	}
     	else
     	{
-        	strcpy(feedback, "Username non disponibile, riprova");
+        	strcpy(feedback, " Username non disponibile, riprova");
         	my_send(socket, feedback, strlen(feedback) + 1, TEXT);
     	}
 	}
@@ -172,12 +173,13 @@ void* handle_client(void* socket_pointer)
 		char *themes;
 		
 		themes = quiz_filter_by_state(cl_p, QUIZ_NEW);
+		my_send(socket, themes, strlen(themes) + 1, TEXT);
+		
 		if (strcmp(themes, " ") == 0)
 		{
 			break;
 		}
-		my_send(socket, themes, strlen(themes) + 1, TEXT);
-		
+
 		while (1) 
 		{
 			my_recv(socket, &theme_choice, sizeof(int), BINARY); 
@@ -191,7 +193,7 @@ void* handle_client(void* socket_pointer)
 			}
 			else
 			{
-				strcpy(feedback, "Tema non disponibile, riprova");
+				strcpy(feedback, " Tema non disponibile, riprova");
 				my_send(socket, feedback, strlen(feedback) + 1, TEXT);
 			}
 		}
@@ -229,14 +231,14 @@ void* handle_client(void* socket_pointer)
 				pthread_exit(NULL);
 			}
 
-			strcpy(feedback, "Risposta sbagliata");
+			strcpy(feedback, " Risposta sbagliata");
 
-			if (strcmp(cl_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
+			if (strcasecmp(cl_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
 			{
 				player_update_score(cl_p, theme_choice, 1);
 				refresh_screen();
 
-				strcpy(feedback, "Risposta corretta");
+				strcpy(feedback, " Risposta corretta");
 			}
 
 			my_send(socket, feedback, strlen(feedback) + 1, TEXT);

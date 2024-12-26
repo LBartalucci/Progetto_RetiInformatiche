@@ -17,6 +17,8 @@
         "client_constants.h": "c",
         "libclient.h": "c",
         "types.h": "c",
-        "libshared.h": "c"
+        "libshared.h": "c",
+        "in.h": "c",
+        "unistd.h": "c"
     }
 }
