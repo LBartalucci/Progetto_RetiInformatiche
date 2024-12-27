@@ -1,6 +1,9 @@
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
+#include <pthread.h>
 #include <arpa/inet.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -8,6 +11,107 @@
 
 #include "libshared.h"
 
+
+void check_error(void *return_value, error_type type, void *context) 
+{
+    int ret;
+    
+    switch (type) 
+    {
+        case ERR_SOCKET:
+            ret = *((int*)return_value);
+            if (ret < 0) 
+            {
+                perror("Errore nella creazione del socket");
+            }
+            break;
+
+        case ERR_BIND:
+            ret = *((int*)return_value);
+            if (ret < 0) 
+            {
+                perror("Errore nella bind");
+            }
+            break;
+
+        case ERR_LISTEN:
+            ret = *((int*)return_value);
+            if (ret < 0) 
+            {
+                perror("Errore nella listen");
+            }
+            break;
+
+        case ERR_CONNECT:
+            ret = *((int*)return_value);
+            if (ret < 0) 
+            {
+                perror("Errore nella connect");
+            }
+            break;
+
+        case ERR_MALLOC:
+            if (return_value == NULL) 
+            { 
+                perror("Errore nella malloc");
+            }
+            break;
+
+        case ERR_SPRINTF:
+            ret = *((int*)return_value);
+            if (ret < 0) 
+            {
+                perror("Errore nella sprintf");
+            }
+            break;
+
+        case ERR_MUTEXLOCK:
+            ret = *((int*)return_value);
+            if (return_value != 0) 
+            { 
+                perror("Errore nella mutex lock");
+            }
+            break;
+
+        case ERR_MUTEXUNLOCK:
+            ret = *((int*)return_value);
+            if (return_value != 0) 
+            { 
+                perror("Errore nella mutex unlock");
+            }
+            break;
+
+        case ERR_MUTEXINIT:
+            ret = *((int*)return_value);
+            if (return_value != 0) 
+            { 
+                perror("Errore nella mutex init");
+            }
+            break;
+
+        case ERR_SEND:
+            ret = *((int*)return_value);
+            if (return_value != 0) 
+            { 
+                perror("Errore nella send");
+            }
+            break;
+
+        case ERR_RECV:
+            ret = *((int*)return_value);
+            if (return_value != 0) 
+            { 
+                perror("Errore nella receive");
+            }
+            break;
+
+        default:
+            perror("Errore sconosciuto");
+            break;
+    }
+
+    exit(EXIT_FAILURE);
+}
 
 void my_send(int socket, void* buffer, int len, net_protocol protocol)
 {
@@ -59,39 +163,12 @@ void my_recv(int socket, void* buffer, int max_len, net_protocol protocol)
 	
 }
 
-/*
-void check_errors(void *ret, error_code code) 
-{
-    switch (code) {
-        case SOCKET:
-            break;
-        case BIND:
-            break;
-        case LISTEN:
-            break;
-        case ACCEPT:
-            break;
-		case SEND:
-            break;
-		case RECV:
-            break;
-		case SPRINTF:
-            break;
-		case MALLOC:
-            break;
-		case MUTEX_INIT:
-            break;
-		case PTHREAD_CREATE:
-            break;
-            case FILE_OPEN:
-            break;
-	}
-}
-*/
-void remove_carriage_return(char str[])
+void remove_carriage_return(char *buffer)
 { 
-	char* c = strchr(str, '\n');
-	if (c != NULL) {
+	char* c = strchr(buffer, '\n');
+	
+    if (c != NULL) 
+    {
 		*c = '\0';
 	}
 }

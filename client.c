@@ -16,19 +16,6 @@
 int client_socket;
 char buffer [BUFFER_SIZE];
 
-int check_feedback(char *buf) 
-{
-    if (strcmp(buf, "OK") != 0) 
-    {
-        printf( "\n%s\n"
-                BIG_SEPARATOR, buf);
-        return -1;
-    }
-    
-    printf(BIG_SEPARATOR);
-    return 1;
-}
-
 void start_quiz() 
 {
     int question_count, i = 0;
@@ -64,11 +51,9 @@ void start_quiz()
         printf("\n%s\n", buffer);
 
         ++i;
-        printf(((i == question_count)? BIG_SEPARATOR : SMALL_SEPARATOR));
+        printf((i == question_count? BIG_SEPARATOR : SMALL_SEPARATOR));
     }
 }
-
-
 
 int main(int argc, char *argv[])
 {
@@ -112,12 +97,13 @@ int main(int argc, char *argv[])
     printf(BIG_SEPARATOR);
     
     do {
-        printf( " Inserisci il tuo nickname: ");
-        inputline(buffer, MAX_NAME_LEN);
-        //verifica che il nome non faccia cacare
+        do {
+            printf( " Inserisci il tuo nickname: ");
+            inputline(buffer, MAX_NAME_LEN);
+            
+        } while (check_name(buffer) < 0);
 
         my_send(client_socket, buffer, strlen(buffer) + 1, TEXT);
-
         my_recv(client_socket, buffer, MAX_LINE_LEN, TEXT);
     } while (check_feedback(buffer) < 0);
 

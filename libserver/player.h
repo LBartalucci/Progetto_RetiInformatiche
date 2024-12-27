@@ -6,7 +6,6 @@
 #include "server_constants.h"
 
 
-
 typedef enum { QUIZ_NEW, QUIZ_ACTIVE, QUIZ_DONE, QUIZ_ANY } qstate;
 
 

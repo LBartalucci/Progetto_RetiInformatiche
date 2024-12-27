@@ -1,17 +1,17 @@
-#include "libserver/player.h"
-#include "libserver/trivia.h"
-#include "libserver/server_constants.h"
-#include "libshared/libshared.h"
-#include "libshared/shared_constants.h"
-
-
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <pthread.h>
+
+#include "libserver/player.h"
+#include "libserver/trivia.h"
+#include "libserver/server_constants.h"
+#include "libshared/libshared.h"
+#include "libshared/shared_constants.h"
 
 
 quiz quizzes [QUIZ_COUNT];
@@ -110,7 +110,7 @@ int main()
 	size_t addr_len = sizeof(my_addr);
 
 	pthread_t client_thread;
-	//int ret, 
+	//int ret
 	int listen_sd, client_sd;
 	
 	game_data_init();

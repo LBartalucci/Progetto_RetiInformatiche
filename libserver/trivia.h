@@ -1,5 +1,5 @@
-#ifndef QUIZ_H
-#define QUIZ_H
+#ifndef TRIVIA_H
+#define TRIVIA_H
 
 #include "../libshared/libshared.h"
 #include "server_constants.h"
