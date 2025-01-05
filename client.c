@@ -22,6 +22,8 @@ void start_quiz()
 
     my_recv(client_socket, &question_count, sizeof(int), BINARY);
 
+    printf(BIG_SEPARATOR);
+
     while (i < question_count) 
     {
         my_recv(client_socket, buffer, BUFFER_SIZE, TEXT);
@@ -51,7 +53,10 @@ void start_quiz()
         printf("\n%s\n", buffer);
 
         ++i;
-        printf((i == question_count? BIG_SEPARATOR : SMALL_SEPARATOR));
+        if (i != question_count)
+        {
+            printf(SMALL_SEPARATOR);
+        }
     }
 }
 
@@ -66,7 +71,7 @@ int main(int argc, char *argv[])
     connect(client_socket, (struct sockaddr *)&server_addr, sizeof(server_addr));
 
     printf( BIG_SEPARATOR
-            "|       Benvenuto in Trivia Quiz!      |\n"
+            "        Benvenuto in Trivia Quiz!       \n"
             BIG_SEPARATOR
             " Menù:\n"
             " 1. Inizia un quiz\n"
@@ -114,10 +119,14 @@ int main(int argc, char *argv[])
 
         if (strcmp(buffer, " ") == 0)
         {
+            printf( BIG_SEPARATOR
+                    "Temi esauriti, arrivederci!\n"
+                    BIG_SEPARATOR);
             break;
         }
 
-        printf( " Temi disponibili:\n"
+        printf( BIG_SEPARATOR
+                " Temi disponibili:\n"
                 "%s\r"
                 BIG_SEPARATOR, buffer   );
         
@@ -133,6 +142,7 @@ int main(int argc, char *argv[])
         } while(check_feedback(buffer) < 0);
 
         start_quiz();
+        system("clear");
     }
    
     return 0;

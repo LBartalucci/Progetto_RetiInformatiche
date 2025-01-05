@@ -33,7 +33,7 @@ void refresh_screen()
 	system("clear");
 	
 	printf(	BIG_SEPARATOR
-			"|             Trivia Quiz              |\n"
+			"              Trivia Quiz               \n"
 			BIG_SEPARATOR
 			" Temi:									 \n"
 			"%s										 \r"

@@ -71,8 +71,7 @@ int check_feedback(char *buf)
                 BIG_SEPARATOR, buf);
         return -1;
     }
-    
-    printf(BIG_SEPARATOR);
+
     return 1;
 }
 
