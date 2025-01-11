@@ -12,7 +12,28 @@ extern pthread_mutex_t player_list_mutex;
 
 extern quiz quizzes[QUIZ_COUNT];
 
-player* player_create(char *name)
+
+void trivia_init()
+{
+	int i;
+    
+    online_players = NULL;
+    online_player_count = (int *)malloc(sizeof(int));
+    *online_player_count = 0;
+
+    pthread_mutex_init(&player_list_mutex, NULL);
+
+    for (i = 0; i < QUIZ_COUNT; ++i) 
+	{
+        char file_path[MAX_PATH_LEN];
+        	
+        sprintf(file_path, "./quiz/quiz%d.txt", i);
+        quiz_load(&quizzes[i], file_path);
+    }
+}
+
+
+player *player_create(char *name)
 {
     player *curr, *prev;
     player *p = (player *)malloc(sizeof(player));
@@ -187,7 +208,7 @@ void quiz_load(quiz *q, const char *path)
     FILE *file;
     int i;
     char* c;
-
+    
     file = fopen(path, "r");
 
     fgets(q->theme, MAX_LINE_LEN, file);
@@ -213,13 +234,8 @@ void quiz_load(quiz *q, const char *path)
 		    *c = '\0';
 	    }
     }
-
+    
     fclose(file);
-}
-
-char* quiz_fetch_theme(int theme_id)
-{
-    return quizzes[theme_id].theme;
 }
 
 char* quiz_fetch_question(int theme_id, int question_index)
@@ -244,7 +260,7 @@ char* quiz_filter_by_state(player *p, qstate target_state)
     {
         if ((p == NULL)  || (p->quiz_states[i].state == target_state))
         {
-            int ret = sprintf(target_themes + bytes_written, " %d - %s\n", i + 1, quizzes[i].theme);
+            int ret = sprintf(target_themes + bytes_written, "%d - %s\n", i + 1, quizzes[i].theme);
             bytes_written += ret;
         }
     }
@@ -331,12 +347,12 @@ char* player_generate_scoreboard(int theme_id)
 
     scoreboard = (char *)malloc((player_ranked * ( 5 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN);
 
-    ret = sprintf(scoreboard + bytes_written, " Classifica %s\n",   quiz_fetch_theme(theme_id));
+    ret = sprintf(scoreboard + bytes_written, "Classifica Tema %d\n", theme_id + 1);
     bytes_written += ret;
 
     for (i = 0; i < player_ranked; i++)
     {
-        ret = sprintf(scoreboard + bytes_written, " %s - %d\n", player_rankings[i].name, player_rankings[i].score);
+        ret = sprintf(scoreboard + bytes_written, "%s - %d\n", player_rankings[i].name, player_rankings[i].score);
         if (ret < 0)
         {
             free(scoreboard);

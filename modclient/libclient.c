@@ -5,14 +5,15 @@
 
 #include "libclient.h"
 
-void inputline(char *buf, int n)
+void inputline(char *buffer, int n)
 {
-    fgets(buf, n, stdin);
-    size_t len = strlen(buf);
+    size_t len;
+    fgets(buffer, n, stdin);
+    len = strlen(buffer);
     
-    if ((len > 0) && (buf[len - 1] == '\n'))
+    if ((len > 0) && (buffer[len - 1] == '\n'))
     {
-        buf[len - 1] = '\0';
+        buffer[len - 1] = '\0';
     }
     else
     {
@@ -23,16 +24,15 @@ void inputline(char *buf, int n)
     }
 }
 
-int check_feedback(char *buf) 
+int check_feedback(char *buffer) 
 {
-    if (strcmp(buf, "OK") != 0) 
+    if (strcmp(buffer, "OK") == 0) 
     {
-        printf( "\n%s\n"
-                BIG_SEPARATOR, buf);
-        return -1;
+        return 1;
     }
-
-    return 1;
+    printf( "\n%s\n"
+            SMALL_SEPARATOR, buffer);
+    return -1;
 }
 
 
