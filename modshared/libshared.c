@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <pthread.h>
 #include <arpa/inet.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -11,106 +10,32 @@
 
 #include "libshared.h"
 
-
-void check_error(void *return_value, error_type type, void *context) 
+int client_socket_init(struct sockaddr_in *server_addr, int port)
 {
-    int ret;
+    int sd = socket(AF_INET, SOCK_STREAM, 0);
+
+    memset(server_addr, 0, sizeof(*server_addr));
+    server_addr->sin_family = AF_INET;
+    server_addr->sin_port = htons(port);
+
+    inet_pton(AF_INET, "127.0.0.1", &server_addr->sin_addr);
+
+    return sd;
+}
+
+int server_socket_init(struct sockaddr_in *my_addr, size_t *addr_len)
+{
+    int sd = socket(AF_INET, SOCK_STREAM, 0);
     
-    switch (type) 
-    {
-        case ERR_SOCKET:
-            ret = *((int*)return_value);
-            if (ret < 0) 
-            {
-                perror("Errore nella creazione del socket");
-            }
-            break;
+    my_addr->sin_family = AF_INET;
+    my_addr->sin_port = htons(SERVER_PORT);
+    inet_pton(AF_INET, "127.0.0.1", &my_addr->sin_addr);
 
-        case ERR_BIND:
-            ret = *((int*)return_value);
-            if (ret < 0) 
-            {
-                perror("Errore nella bind");
-            }
-            break;
+    bind(sd, (struct sockaddr *)my_addr, *addr_len);
 
-        case ERR_LISTEN:
-            ret = *((int*)return_value);
-            if (ret < 0) 
-            {
-                perror("Errore nella listen");
-            }
-            break;
+    listen(sd, MAX_PLAYERS_WAITING);
 
-        case ERR_CONNECT:
-            ret = *((int*)return_value);
-            if (ret < 0) 
-            {
-                perror("Errore nella connect");
-            }
-            break;
-
-        case ERR_MALLOC:
-            if (return_value == NULL) 
-            { 
-                perror("Errore nella malloc");
-            }
-            break;
-
-        case ERR_SPRINTF:
-            ret = *((int*)return_value);
-            if (ret < 0) 
-            {
-                perror("Errore nella sprintf");
-            }
-            break;
-
-        case ERR_MUTEXLOCK:
-            ret = *((int*)return_value);
-            if (return_value != 0) 
-            { 
-                perror("Errore nella mutex lock");
-            }
-            break;
-
-        case ERR_MUTEXUNLOCK:
-            ret = *((int*)return_value);
-            if (return_value != 0) 
-            { 
-                perror("Errore nella mutex unlock");
-            }
-            break;
-
-        case ERR_MUTEXINIT:
-            ret = *((int*)return_value);
-            if (return_value != 0) 
-            { 
-                perror("Errore nella mutex init");
-            }
-            break;
-
-        case ERR_SEND:
-            ret = *((int*)return_value);
-            if (return_value != 0) 
-            { 
-                perror("Errore nella send");
-            }
-            break;
-
-        case ERR_RECV:
-            ret = *((int*)return_value);
-            if (return_value != 0) 
-            { 
-                perror("Errore nella receive");
-            }
-            break;
-
-        default:
-            perror("Errore sconosciuto");
-            break;
-    }
-
-    exit(EXIT_FAILURE);
+    return sd;
 }
 
 void my_send(int socket, void* buffer, int len, net_protocol protocol)
@@ -131,8 +56,7 @@ void my_send(int socket, void* buffer, int len, net_protocol protocol)
     else if (protocol == BINARY)
     {
         ret = send(socket, (int*)buffer, sizeof(int), 0);
-    }
-    
+    } 
 }
 
 void my_recv(int socket, void* buffer, int max_len, net_protocol protocol)

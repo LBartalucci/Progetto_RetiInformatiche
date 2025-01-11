@@ -10,10 +10,7 @@
 #include "modserver/libserver.h"
 #include "modshared/libshared.h"
 
-#define MAX_ERROR_LEN 64
-#define SERVER_PORT 5678
 
-#define MAX_PATH_LEN 32
 
 quiz quizzes [QUIZ_COUNT];
 
@@ -86,21 +83,6 @@ void game_data_init()
         sprintf(file_path, "./quiz/quiz%d.txt", i);
         quiz_load(&quizzes[i], file_path);
     }
-}
-
-int server_socket_init(struct sockaddr_in *my_addr, size_t *addr_len)
-{
-    int sd = socket(AF_INET, SOCK_STREAM, 0);
-    
-    my_addr->sin_family = AF_INET;
-    my_addr->sin_port = htons(SERVER_PORT);
-    inet_pton(AF_INET, "127.0.0.1", &my_addr->sin_addr);
-
-    bind(sd, (struct sockaddr *)my_addr, *addr_len);
-
-    listen(sd, MAX_PLAYERS_WAITING);
-
-    return sd;
 }
 
 void* handle_client(void* socket_pointer);
