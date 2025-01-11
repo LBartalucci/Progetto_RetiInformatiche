@@ -1,18 +1,16 @@
-#include "player.h"
-#include "trivia.h"
-
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <pthread.h>
 
+#include "libserver.h"
 
 extern player *online_players;
 extern player *offline_players;
 extern int *online_player_count;
-
 extern pthread_mutex_t player_list_mutex;
 
+extern quiz quizzes[QUIZ_COUNT];
 
 player* player_create(char *name)
 {
@@ -181,6 +179,82 @@ void player_logout(player* p)
     }
 
     pthread_mutex_unlock(&player_list_mutex);
+}
+
+
+void quiz_load(quiz *q, const char *path)
+{
+    FILE *file;
+    int i;
+    char* c;
+
+    file = fopen(path, "r");
+
+    fgets(q->theme, MAX_LINE_LEN, file);
+    c = strchr(q->theme, '\n');
+    if (c != NULL) 
+    {
+		*c = '\0';
+	}
+
+    for (i = 0; i < QUESTION_COUNT; i++)
+    {
+        fgets(q->questions[i], MAX_LINE_LEN, file);
+        c = strchr(q->questions[i], '\n');
+        if (c != NULL) 
+        {
+		    *c = '\0';
+	    }
+
+        fgets(q->answers[i], MAX_LINE_LEN, file);
+        c = strchr(q->answers[i], '\n');
+        if (c != NULL) 
+        {
+		    *c = '\0';
+	    }
+    }
+
+    fclose(file);
+}
+
+char* quiz_fetch_theme(int theme_id)
+{
+    return quizzes[theme_id].theme;
+}
+
+char* quiz_fetch_question(int theme_id, int question_index)
+{
+    return quizzes[theme_id].questions[question_index];
+}
+
+char* quiz_fetch_answer(int theme_id, int question_index)
+{
+    return quizzes[theme_id].answers[question_index];
+}
+
+
+char* quiz_filter_by_state(player *p, qstate target_state)
+{
+    char *target_themes;
+    int i, bytes_written = 0;
+
+    target_themes = malloc(QUIZ_COUNT * ( 6 + MAX_LINE_LEN + 1)); 
+    
+    for (i = 0; i < QUIZ_COUNT; ++i)
+    {
+        if ((p == NULL)  || (p->quiz_states[i].state == target_state))
+        {
+            int ret = sprintf(target_themes + bytes_written, " %d - %s\n", i + 1, quizzes[i].theme);
+            bytes_written += ret;
+        }
+    }
+
+    if (bytes_written == 0)
+    {
+        strcpy(target_themes, " ");
+    }
+
+    return target_themes;
 }
 
 char* player_filter_by_state(int theme_id, qstate target_state)

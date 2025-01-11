@@ -1,6 +1,3 @@
-#ifndef LIBCLT_H
-#define LIBCLT_H
-
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -11,7 +8,6 @@
 #include <netinet/in.h>
 
 #include "libclient.h"
-#include "../libshared/shared_constants.h"
 
 
 void client_socket_init(int *client_sd, struct sockaddr_in *server_addr, int port)
@@ -75,4 +71,4 @@ int check_feedback(char *buf)
     return 1;
 }
 
-#endif
+

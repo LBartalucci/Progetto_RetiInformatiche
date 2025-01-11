@@ -163,12 +163,4 @@ void my_recv(int socket, void* buffer, int max_len, net_protocol protocol)
 	
 }
 
-void remove_carriage_return(char *buffer)
-{ 
-	char* c = strchr(buffer, '\n');
-	
-    if (c != NULL) 
-    {
-		*c = '\0';
-	}
-}
+

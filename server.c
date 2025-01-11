@@ -7,12 +7,13 @@
 #include <arpa/inet.h>
 #include <pthread.h>
 
-#include "libserver/player.h"
-#include "libserver/trivia.h"
-#include "libserver/server_constants.h"
-#include "libshared/libshared.h"
-#include "libshared/shared_constants.h"
+#include "modserver/libserver.h"
+#include "modshared/libshared.h"
 
+#define MAX_ERROR_LEN 64
+#define SERVER_PORT 5678
+
+#define MAX_PATH_LEN 32
 
 quiz quizzes [QUIZ_COUNT];
 

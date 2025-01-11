@@ -7,11 +7,8 @@
 #include <arpa/inet.h>
 #include <pthread.h>
 
-
-#include "libclient/libclient.h"
-#include "libclient/client_constants.h"
-#include "libshared/libshared.h"
-#include "libshared/shared_constants.h"
+#include "modclient/libclient.h"
+#include "modshared/libshared.h"
 
 int client_socket;
 char buffer [BUFFER_SIZE];
