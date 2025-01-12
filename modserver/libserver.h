@@ -1,38 +1,38 @@
 // include la libreria condivisa, di cui utilizza solo le costanti
 #include "../modshared/libshared.h"
 
-// numero di quiz presenti: aggiungendo un nuovo file quiz nella cartella quiz/
+// Numero di quiz presenti: aggiungendo un nuovo file quiz nella cartella quiz/
 // e incrementando questa constante si aggiunge un quiz al gioco
 #define QUIZ_COUNT 3            
 
-// numero di domande (e quindi di risposte) per ogni quiz: nella mia implementazione 
+// Numero di domande (e quindi di risposte) per ogni quiz: nella mia implementazione 
 // ogni quiz contiene lo stesso numero di domande
 #define QUESTION_COUNT 5 
 
-// lunghezza massima del path relativo dei vari file quiz
+// Lunghezza massima del path relativo dei vari file quiz
 #define MAX_PATH_LEN 32        
 
-typedef enum {  QUIZ_NEW,                                   // il player non ha ancora iniziato quel quiz
-                QUIZ_ACTIVE,                                // il player sta facendo quel quiz
-                QUIZ_DONE,                                  // il player ha completato quel quiz
-                QUIZ_ANY                                    // serve per includere ogni stato possibile 
+typedef enum {  QUIZ_NEW,                                   // Il player non ha ancora iniziato quel quiz
+                QUIZ_ACTIVE,                                // Il player sta facendo quel quiz
+                QUIZ_DONE,                                  // Il player ha completato quel quiz
+                QUIZ_ANY                                    // Serve per includere ogni stato possibile 
 } qstate;      // descrive gli stati che un quiz può assumere rispetto a un player
 
 typedef struct {
-    char    theme       [MAX_LINE_LEN];                     // tema del quiz         
-    char    questions   [QUESTION_COUNT] [MAX_LINE_LEN];    // domande del quiz 
-    char    answers     [QUESTION_COUNT] [MAX_LINE_LEN];    // risposte del quiz
+    char    theme       [MAX_LINE_LEN];                     // Nome del tema del quiz         
+    char    questions   [QUESTION_COUNT] [MAX_LINE_LEN];    // Domande del quiz 
+    char    answers     [QUESTION_COUNT] [MAX_LINE_LEN];    // Risposte del quiz
 } quiz;        // mantiene in dei buffer le informazioni presenti nei file quiz
 
 typedef struct {
-    qstate  state;                                          // stato del quiz rispetto al player
-    int     score;                                          // punteggio del player
+    qstate  state;                                          // Stato del quiz rispetto al player
+    int     score;                                          // Punteggio del player
 } des_quiz;    // descrittore di quiz: mantiene, per un player, le informazioni su un quiz
 
 typedef struct player {
-    char            name        [MAX_NAME_LEN];             // username
-    des_quiz        quiz_infos  [QUIZ_COUNT];               // array di descrittori di quiz 
-    struct player*  next;                                   // puntatore al prossimo player
+    char            name        [MAX_NAME_LEN];             // Username
+    des_quiz        quiz_infos  [QUIZ_COUNT];               // Array di descrittori di quiz 
+    struct player*  next;                                   // Puntatore al prossimo player
 } player;      // mantiene le informazioni di un giocatore
 
 

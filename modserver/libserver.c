@@ -5,12 +5,12 @@
 
 #include "libserver.h"
 
-extern player *online_players;                              // Lista giocatori online
-extern int *online_players_count;                           // Contatore giocatori online
-extern player *offline_players;                             // Lista giocatori offline
+extern player          *online_players;                     // Lista giocatori online
+extern int             *online_players_count;               // Contatore giocatori online
+extern player          *offline_players;                    // Lista giocatori offline
 extern pthread_mutex_t player_list_mutex;                   // Mutex per accesso alle due liste e al contatore
 
-extern quiz quizzes[QUIZ_COUNT];                            // Array di quiz
+extern quiz            quizzes[QUIZ_COUNT];                 // Array di quiz
 
 // Inzializza le due liste, il mutex, e l'array di quiz
 void trivia_init()
@@ -211,14 +211,14 @@ void player_logout(player* p)
 // Carica nei buffer del quiz 'q' il contenuto del file 'path' 
 void quiz_load(quiz *q, const char *path)
 {
-    FILE *file;
+    FILE *file;                                     
     int i;
     char* c;
     
-    file = fopen(path, "r");
+    file = fopen(path, "r");                        // apro il file in sola lettura
 
-    fgets(q->theme, MAX_LINE_LEN, file);
-    c = strchr(q->theme, '\n');
+    fgets(q->theme, MAX_LINE_LEN, file);            // estraggo il tema dal file 
+    c = strchr(q->theme, '\n');                     // rimuovo il \n
     if (c != NULL) 
     {
 		*c = '\0';
@@ -226,22 +226,22 @@ void quiz_load(quiz *q, const char *path)
 
     for (i = 0; i < QUESTION_COUNT; i++)
     {
-        fgets(q->questions[i], MAX_LINE_LEN, file);
-        c = strchr(q->questions[i], '\n');
+        fgets(q->questions[i], MAX_LINE_LEN, file); // estraggo la domanda 'i' dal file 
+        c = strchr(q->questions[i], '\n');          // rimuovo il \n
         if (c != NULL) 
         {
 		    *c = '\0';
 	    }
 
-        fgets(q->answers[i], MAX_LINE_LEN, file);
-        c = strchr(q->answers[i], '\n');
+        fgets(q->answers[i], MAX_LINE_LEN, file);   // estraggo la risposta 'i' dal file 
+        c = strchr(q->answers[i], '\n');            // rimuovo il \n
         if (c != NULL) 
         {
 		    *c = '\0';
 	    }
     }
     
-    fclose(file);
+    fclose(file);                                   // chiudo il file descriptor: da adesso i file non servono
 }
 
 // Preleva la domanda numero 'question_index' dal quiz 'theme_id'
@@ -257,24 +257,35 @@ char* quiz_fetch_answer(int theme_id, int question_index)
 }
 
 
-// Ritorna un buffer contenente tutti i quiz che si trovano nello stato target_state per il player 'p'
+// Ritorna un buffer contenente tutti i quiz che si trovano nello stato target_state per il player 'p'.
+// Passando NULL nel campo player* la funzione ritorna tutti i temi
 char* quiz_filter_by_state(player *p, qstate target_state)
 {
     char *target_themes;
     int i, bytes_written = 0;
 
-    target_themes = malloc(QUIZ_COUNT * ( 6 + MAX_LINE_LEN + 1)); 
-    
-    for (i = 0; i < QUIZ_COUNT; ++i)
+    // La dimensione massima del buffer é QUIZ_COUNT * ( 6 + MAX_LINE_LEN + 1)
+    //  - QUIZ_COUNT: numero di temi nel quiz
+    //  - MAX_LINE_LEN: massima lunghezza del tema
+    //  - 6 + 1: caratteri aggiuntivi (numero tema, '-', '\n' e ' ')
+    target_themes = malloc(QUIZ_COUNT * ( 6 + MAX_LINE_LEN + 1));
+
+    // in questa funzione non serve il mutex: sono sicuro che nessun 
+    // altro thread sta lavorando con lo stato del player 'p'
+
+    for (i = 0; i < QUIZ_COUNT; ++i)                            
     {
+        // il nome del tema 'i' viene scritto in target_themes se:
+        //  - non é stato specificato nessun player 
+        //  - il tema 'i' é nello stato target_state per il player 'p'
         if ((p == NULL)  || (p->quiz_infos[i].state == target_state))
-        {
-            int ret = sprintf(target_themes + bytes_written, "%d - %s\n", i + 1, quizzes[i].theme);
+        {           
+            int ret = sprintf(target_themes + bytes_written, "%d - %s\n", i + 1, quizzes[i].theme);     
             bytes_written += ret;
         }
     }
 
-    if (bytes_written == 0)
+    if (bytes_written == 0)                         // se non ho trovato nessun tema ritorno uno spazio
     {
         strcpy(target_themes, " ");
     }
@@ -283,26 +294,30 @@ char* quiz_filter_by_state(player *p, qstate target_state)
 }
 
 // Ritorna un buffer contenente tutti i player con il quiz 'theme_id' nello stato 'target_state'
+// Passando QUIZ_ANY nel campo qstate la funzione ritorna tutti i player
 char* player_filter_by_state(int theme_id, qstate target_state)
 {
     player *p;
     int bytes_written = 0;
+    
+    // La dimensione massima del buffer é (*online_players_count) * (3 + MAX_NAME_LEN + 1)
+    //  - *online_players_count: numero di player online
+    //  - MAX_NAME_LEN: massima lunghezza del nome
+    //  - 3 + 1: caratteri aggiuntivi ('-', '\n' e ' ')
     char *target_players = (char *)malloc((*online_players_count) * (3 + MAX_NAME_LEN + 1));
 
+    // in questa funzione serve il mutex: altri thread potrebbero aggiungere 
+    // o togliere player dalla lista nel mentre io la sto scorrendo 
     pthread_mutex_lock(&player_list_mutex);
 
     for (p = online_players; p != NULL; p = p->next)
     {
+        // il nome del player 'p' viene scritto in target_players se:
+        //  - é stato specificato lo stato QUIZ_ANY attraverso target_state
+        //  - il tema 'theme_id' é nello stato target_state per il player 'p'
         if ((target_state == QUIZ_ANY) || (p->quiz_infos[theme_id].state == target_state))
         {
             int ret = sprintf(target_players + bytes_written, " - %s\n", p->name);
-            if (ret < 0)
-            {
-                pthread_mutex_unlock(&player_list_mutex);
-                free(target_players);
-                return NULL;
-            }
-
             bytes_written += ret;
         }
     }
@@ -311,7 +326,7 @@ char* player_filter_by_state(int theme_id, qstate target_state)
 
     if (bytes_written == 0)
     {
-        strcpy(target_players, " ");
+        strcpy(target_players, " ");                // se non ho trovato nessun giocatore ritorno uno spazio
     }
 
     return target_players;
@@ -321,55 +336,70 @@ char* player_filter_by_state(int theme_id, qstate target_state)
 char* player_generate_scoreboard(int theme_id)
 {
     typedef struct {
-        char name[MAX_NAME_LEN];
-        int score;
-    } rank_entry;
+        char name[MAX_NAME_LEN];    // nome del player
+        int score;                  // punteggio del player nel tema 'theme_id'
+    } rank_entry;   // descrive un entrata della classifica
 
-    rank_entry player_rankings[*online_players_count];
-    player *p;
-    int i, j, player_ranked = 0;
-    int ret, bytes_written = 0;
+    // La classifica conterrá al massimo tutti i giocatori online
+    rank_entry players_ranking[*online_players_count];
+    
+    // Giocatori che hanno giocato o stanno giocando al quiz 'theme_id'
+    int ranked_players_count = 0;
+    
+    // Tabella dei punteggi
     char *scoreboard;
+
+    player *p;
+    int i, j; 
+    int ret, bytes_written = 0;
 
     pthread_mutex_lock(&player_list_mutex);
     for (p = online_players; p != NULL; p = p->next)
     {
+        // registro in players_ranking i player che:
+        //  - hanno giocato al tema 'theme_id'
+        //  - stanno giocando al tema 'theme_id'
         if ((p->quiz_infos[theme_id].state == QUIZ_ACTIVE) || (p->quiz_infos[theme_id].state == QUIZ_DONE))
         {
-            strcpy(player_rankings[player_ranked].name, p->name);
-            player_rankings[player_ranked].score = p->quiz_infos[theme_id].score;
-            player_ranked++;
+            strcpy(players_ranking[ranked_players_count].name, p->name);                   // registro il nome
+            players_ranking[ranked_players_count].score = p->quiz_infos[theme_id].score;   // registro il punteggio
+            ranked_players_count++;                                                        // aggiorno il contatore
         }
     }
-    pthread_mutex_unlock(&player_list_mutex);
+    pthread_mutex_unlock(&player_list_mutex);       // ho copiato quello che mi serve: lascio il mutex
 
-    for (i = 0; i < player_ranked - 1; i++)
+
+    // ordino le prime 'ranked_players_count' posizioni di 'players_ranking'
+    for (i = 0; i < ranked_players_count - 1; i++)
     {
-        for (j = i + 1; j < player_ranked; j++)
+        // Utilizzo un selection sort: ad ogni terminazione del ciclo interno il giocatore 
+        // con il punteggio più alto si trova in posizione 'i'.
+        // Ripetendo questo ciclo 'ranked_players_count' volte si ordina l'array.
+        for (j = i + 1; j < ranked_players_count; j++)
         {
-            if (player_rankings[j].score > player_rankings[i].score)
+            if (players_ranking[j].score > players_ranking[i].score)
             {
-                rank_entry tmp = player_rankings[i];
-                player_rankings[i] = player_rankings[j];
-                player_rankings[j] = tmp;
+                rank_entry tmp = players_ranking[i];
+                players_ranking[i] = players_ranking[j];
+                players_ranking[j] = tmp;
             }
         }
     }
 
-    scoreboard = (char *)malloc((player_ranked * ( 5 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN);
+    // La dimensione massima del buffer é (ranked_players_count * ( 5 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN)
+    //  - ranked_players_count: numero di player classificati
+    //  - MAX_NAME_LEN: massima lunghezza del nome
+    //  - 5 + 4: caratteri aggiuntivi (punteggio, '-', '\n' e ' ')
+    //  - MAX_LINE_LEN: riga aggiuntiva per la scritta 'Classifica Tema %d\n'
+    scoreboard = (char *)malloc((ranked_players_count * ( 5 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN);
 
     ret = sprintf(scoreboard + bytes_written, "Classifica Tema %d\n", theme_id + 1);
     bytes_written += ret;
 
-    for (i = 0; i < player_ranked; i++)
+    for (i = 0; i < ranked_players_count; i++)
     {
-        ret = sprintf(scoreboard + bytes_written, "%s - %d\n", player_rankings[i].name, player_rankings[i].score);
-        if (ret < 0)
-        {
-            free(scoreboard);
-            return NULL;
-        }
-
+        // scrivo nomi e punteggi in 'scoreboard' prelevandoli da 'players_ranking'
+        ret = sprintf(scoreboard + bytes_written, "%s - %d\n", players_ranking[i].name, players_ranking[i].score);
         bytes_written += ret;
     }
 
