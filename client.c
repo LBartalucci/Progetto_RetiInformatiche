@@ -11,18 +11,20 @@
 #include "modclient/libclient.h"
 #include "modshared/libshared.h"
 
-int client_sd;              // socket per comunicare con il server
-int theme_count;            // numero di quiz (non noto a priori)
-char buffer [BUFFER_SIZE];  // buffer generico per la comunicazione
 
-void start_quiz();          // implementa la gestione di domande e risposte di un tema
+int client_sd;              // Socket per la comunicazione client - server
+int theme_count;            // Numero di quiz (non noto a priori)
+char buffer [BUFFER_SIZE];  // Buffer generico per la comunicazione
+
+void start_quiz();          // Implementa la gestione di domande e risposte di un tema
 
 int main(int argc, char *argv[])
 {
     struct sockaddr_in server_addr;
-    int port;               
+    int port;                                           
     
-    if (argc != 2)          // controllo eventuali errori nell'avvio del programma
+    // controllo che l'utente abbia messo tutti gli argomenti e nel caso termino il programma
+    if (argc != 2)          
     {
         printf("Argomenti errarti\n");
         exit(EXIT_FAILURE);
@@ -35,68 +37,79 @@ int main(int argc, char *argv[])
             "2 - Esci\n"
             BIG_SEPARATOR);
     
-    while (1)                                               // continuo a chiedere fino a quando non dà un scelta valida
+    // chiedo all'utente di scegliere un opzione fino a quando non ne inserisce una valida
+    while (1)                                               
     {
-        int choice;                                         // scelta del client
+        int choice;                         // scelta dell'utente                    
         printf("Seleziona un'opzione: ");
         inputline(buffer, BUFFER_SIZE);
-        choice = atoi(buffer);                              // converto da stringa a intero
+        choice = atoi(buffer);              // converto da stringa a intero                  
         
         if (choice == 1)
         {
-            break;                          
+            break;                          // opzione 1: andiamo avanti        
         } else if (choice == 2)
         {
-            exit(EXIT_SUCCESS);                             // termino il programma
+            exit(EXIT_SUCCESS);             // opzione 2: termino il programma
         }
-        printf( "\nOpzione non disponibile, riprova\n"      // scelta non valida, rifaccio la domanda
+        printf( "\nOpzione non disponibile, riprova\n"      // opzione non valida: rifaccio la domanda
                 SMALL_SEPARATOR);
     }
 
-    port = atoi(argv[argc - 1]);                            // ottengo la porta scelta dal client all'avvio
-    client_sd = client_socket_init(&server_addr, port);     // inizializzo il socket
+    port = atoi(argv[argc - 1]);                        // ottengo la porta scelta dal client all'avvio
+    client_sd = client_socket_init(&server_addr, port); // inizializzo il socket 
 
-    connect(client_sd, (struct sockaddr *)&server_addr, sizeof(server_addr));   // connetto il client al server
+    // connetto il client al server: adesso possono comunicare
+    connect(client_sd, (struct sockaddr *)&server_addr, sizeof(server_addr));   
     printf(BIG_SEPARATOR);
 
+    // chiedo all'utente di scegliere un username fino a quando il server non dà l'ok
     do {
-        printf( "Inserisci il tuo nickname: ");
+        printf("Inserisci il tuo nickname: ");
         inputline(buffer, MAX_NAME_LEN);
 
-        my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);   // comunico il nickname scelto al server
-        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);         // attendo approvazione dal server
-    } while (check_feedback(buffer) < 0);                       // continuo a chiedere l'username fino all'ok del server
+        my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);   // comunico il nickname scelto dall'utente
+        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);         // attendo un feedback dal server
+    } while (check_feedback(buffer) < 0);                       // controllo di avere l'ok del server
     
-    my_recv(client_sd, &theme_count, sizeof(int), BINARY);      // ricevo dal server il numero di temi disponibili
+    // login completato: il server comunica quanti temi disponibili ho 
+    my_recv(client_sd, &theme_count, sizeof(int), BINARY);      
 
+    // ciclicamente: ricevo i temi disponibili, l'utente ne sceglie uno, l'utente ci gioca
     while (1)
     {
-        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);         // ricevo dal server i temi disponibili
+        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);     // ricevo i temi disponibili
 
-        if (strcmp(buffer, "TEMI ESAURITI") == 0)               // non ci sono temi disponibili: termino il programma
+        // il server comunica che ho esaurito i temi: termino il programma
+        if (strcmp(buffer, "TEMI ESAURITI") == 0)          
         {
             printf( "Temi esauriti\n");
             break;
         }
 
-        printf( BIG_SEPARATOR                                   // stampo i temi disponibili
+        printf( BIG_SEPARATOR                               // stampo i temi disponibili
                 "Temi disponibili:\n"
                 "%s\r"
                 BIG_SEPARATOR, buffer);
         
+        // chiedo all'utente di scegliere un tema fino a quando il server non dà l'ok
         do {
-            int theme_choice;                                   // tema scelto dall'utente
+            int theme_choice;                               // tema scelto dall'utente
             printf("Inserisci il numero del tema: ");
             inputline(buffer, BUFFER_SIZE);
-            theme_choice = atoi(buffer);                        //converto da stringa a intero
+            theme_choice = atoi(buffer);                    //converto da stringa a intero
             
             my_send(client_sd, &theme_choice, sizeof(int), BINARY);     // comunico il tema scelto  
-            my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);             // aspetto l'approvazione del server
-        } while(check_feedback(buffer) < 0);                            // continuo a chiedere il tema fino all'ok del server
+            my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);             // attendo un feedback dal server
+        } while(check_feedback(buffer) < 0);                            // controllo di avere l'ok del server
 
         printf(BIG_SEPARATOR);
-        start_quiz();                     // ho il tema: inizio il quiz
+        
+        // ho il tema a cui l'utente vuole giocare: iniziamo il quiz
+        start_quiz();                     
         printf(BIG_SEPARATOR);
+
+        // pulisco il terminale
         system("clear");
     }
    
@@ -105,41 +118,50 @@ int main(int argc, char *argv[])
 
 void start_quiz(){
     int question_count, i = 0;
-    my_recv(client_sd, &question_count, sizeof(int), BINARY);    // ricevo dal server le domande previste per questo tema
+
+    // il server comunica il numero di domande previste da questo tema
+    my_recv(client_sd, &question_count, sizeof(int), BINARY);    
 
     while (i < question_count) 
     {
-        my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);           // ricevo la domanda
+        my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);          // ricevo la domanda numero 'i' dal server
         printf("Domanda: %s\n\nRisposta: ", buffer);
-        inputline(buffer, BUFFER_SIZE);                          // ottengo la risposta dell'utente
+        inputline(buffer, BUFFER_SIZE);                         // chiedo all'utente la sua risposta
 
-        my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);    // invio la risposta al server
-        if (strcmp(buffer, "show score") == 0)                   // gestisco il comando show score   
+        // invio al server la risposta dell'utente 
+        my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);   
+        
+        // l'utente ha digitato show score: il server lo sà e mi comunica le classifiche
+        if (strcmp(buffer, "show score") == 0)                     
         {
             int j;
             printf(SMALL_SEPARATOR);
-            for (j = 0; j < theme_count; ++j)                    // ricevo le classifiche per ogni tema e le stampo
+            for (j = 0; j < theme_count; ++j)                  // ricevo, per ogni tema, la sua classifica  
             {
-                my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);
+                my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);  
                 printf( "%s\n", buffer);
             }
             printf(SMALL_SEPARATOR);
-            continue;                                            // non incremento i in modo da ricevere ancora la stessa domanda
+
+            // visto che l'utente non ha risposto alla domanda ma ha inserito un comando
+            // client e server non incrementano il contatore (i): in questo modo dopo 
+            // le classifiche il server rimanderà al client la stessa domanda e l'utente potrà rispondere.
+            continue;                                            
         }
 
-        if (strcmp(buffer, "endquiz") == 0)                      // gestisco il comando endquiz: disconnetto il client
+        // l'utente ha digitato endquiz: il server lo sà e entrambi chiudiamo la connessione
+        if (strcmp(buffer, "endquiz") == 0)                      
         {
-            //disconnetti
-            exit(EXIT_SUCCESS);                                  // termino il programma
+            exit(EXIT_SUCCESS);                                  
         }
 
-        my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);           // ricevo feedback sulla risposta del client
-        printf("\n%s\n", buffer);                                // stampo il feedback
+        my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);         // ricevo l'esito della risposta del client
+        printf("\n%s\n", buffer);                               
 
-        ++i;                                                     // passo alla domanda successiva
+        ++i;                                                   // passo alla domanda successiva                                                  
         if (i != question_count)
         {
-            printf(SMALL_SEPARATOR);
+            printf(SMALL_SEPARATOR);                           // stampo un separatore tra domanda e domanda
         }
     }
 }

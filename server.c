@@ -4,14 +4,14 @@
 #include <unistd.h>
 #include <pthread.h>
 
-// il client include la sua libreria e quella condivisa
+// il server include la sua libreria e quella condivisa
 #include "modserver/libserver.h"
 #include "modshared/libshared.h"
 
-quiz quizzes [QUIZ_COUNT];				// array di quiz disponibili
+quiz quizzes [QUIZ_COUNT];				// array contene
 
 player *online_players;					// lista dei giocatori online
-int *online_player_count;				// contatore dei giocatori
+int *online_players_count;				// contatore dei giocatori online
 player *offline_players;				// lista dei giocatori offline
 pthread_mutex_t player_list_mutex;		// mutex per accesso alle due liste
 	
@@ -30,7 +30,7 @@ void refresh_screen()
 			"%s										 \r"
 			BIG_SEPARATOR
 			"\nPartecipanti (%d)					 \n"
-			"%s										 \n", all_themes, *online_player_count, all_players);
+			"%s										 \n", all_themes, *online_players_count, all_players);
 
 	for (i = 0; i < QUIZ_COUNT; ++i) 
 	{
@@ -64,14 +64,17 @@ int main()
 	size_t addr_len = sizeof(my_addr);
 	pthread_t client_thread;			// descrittore del thread del client
 
-	trivia_init();
+	trivia_init();						// inizializzo le strutture dati del quiz
 	
-	listen_sd = server_socket_init(&my_addr, &addr_len);
-	refresh_screen();
+	listen_sd = server_socket_init(&my_addr, &addr_len);	// inizializzo il socket su cui farò listen
+	refresh_screen();										// mostro a schermo lo stato del quiz
 
 	for (;;)
 	{
 		int *client_sd = (int*)malloc(sizeof(int));
+
+		// ottengo il socket su cui comunicare con il client
+		// il suo socket descriptor è allocato in memoria dinamica per essere condiviso con il thread del client										
 		*client_sd = accept(listen_sd, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
 
 		pthread_create(&client_thread, NULL, handle_client, client_sd);
@@ -138,7 +141,7 @@ void* handle_client(void* socket_pointer)
 			my_recv(socket, &theme_choice, sizeof(int), BINARY); 
 			--theme_choice;
 
-			if ((theme_choice >= 0) && (theme_choice < QUIZ_COUNT) && (cl_p->quiz_states[theme_choice].state != QUIZ_DONE))
+			if ((theme_choice >= 0) && (theme_choice < QUIZ_COUNT) && (cl_p->quiz_infos[theme_choice].state != QUIZ_DONE))
 			{
 				strcpy(feedback, "OK");
 				my_send(socket, feedback, strlen(feedback) + 1, TEXT);
