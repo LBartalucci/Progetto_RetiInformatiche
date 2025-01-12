@@ -5,23 +5,22 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
-#include <pthread.h>
 
 // il client include la sua libreria e quella condivisa
 #include "modclient/libclient.h"
 #include "modshared/libshared.h"
 
 
-int client_sd;              // Socket per la comunicazione client - server
-int theme_count;            // Numero di quiz (non noto a priori)
-char buffer [BUFFER_SIZE];  // Buffer generico per la comunicazione
+int     client_sd;              // Socket per la comunicazione client - server
+int     theme_count;            // Numero di quiz (non noto a priori)
+char    buffer [BUFFER_SIZE];   // Buffer generico per la comunicazione
 
-void start_quiz();          // Implementa la gestione di domande e risposte di un tema
+void start_quiz();              // Implementa la gestione di domande e risposte di un tema
 
 int main(int argc, char *argv[])
 {
     struct sockaddr_in server_addr;
-    int port;                                           
+    int ret, port;                                           
     
     // controllo che l'utente abbia messo tutti gli argomenti e nel caso termino il programma
     if (argc != 2)          
@@ -60,7 +59,12 @@ int main(int argc, char *argv[])
     client_sd = client_socket_init(&server_addr, port); // inizializzo il socket 
 
     // connetto il client al server: adesso possono comunicare
-    connect(client_sd, (struct sockaddr *)&server_addr, sizeof(server_addr));   
+    ret = connect(client_sd, (struct sockaddr *)&server_addr, sizeof(server_addr));   
+    if (ret == -1) {
+        perror("Errore nella connect");
+        close(client_sd);
+        exit(EXIT_FAILURE);
+    }
     printf(BIG_SEPARATOR);
 
     // chiedo all'utente di scegliere un username fino a quando il server non dà l'ok
@@ -112,7 +116,8 @@ int main(int argc, char *argv[])
         // pulisco il terminale
         system("clear");
     }
-   
+
+    close(client_sd);
     return 0;
 }
 
@@ -143,7 +148,7 @@ void start_quiz(){
             }
             printf(SMALL_SEPARATOR);
 
-            // visto che l'utente non ha risposto alla domanda ma ha inserito un comando
+            // Visto che l'utente non ha risposto alla domanda ma ha inserito un comando
             // client e server non incrementano il contatore (i): in questo modo dopo 
             // le classifiche il server rimanderà al client la stessa domanda e l'utente potrà rispondere.
             continue;                                            
@@ -152,6 +157,7 @@ void start_quiz(){
         // l'utente ha digitato endquiz: il server lo sà e entrambi chiudiamo la connessione
         if (strcmp(buffer, "endquiz") == 0)                      
         {
+            close(client_sd);
             exit(EXIT_SUCCESS);                                  
         }
 

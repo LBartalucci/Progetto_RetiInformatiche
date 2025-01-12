@@ -22,6 +22,6 @@ typedef enum {  TEXT,               // identifica il text protocol, generalmente
 int client_socket_init(struct sockaddr_in*, int);
 int server_socket_init(struct sockaddr_in*, size_t*);
 void my_send(int, void*, int, net_protocol); 
-void my_recv(int, void*, int, net_protocol);
+void my_recv(int, void*, int, net_protocol); 
 
 #endif // LIBSHARED_H

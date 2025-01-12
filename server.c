@@ -38,14 +38,32 @@ int main()
 	for (;;)
 	{
 		// Alloco in memoria condivisa (heap) lo spazio per il socket descriptor 
-		int *client_sd = (int*)malloc(sizeof(int));			
+		int *client_sd = (int*)malloc(sizeof(int));		
+		if (client_sd == NULL) {
+			fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
+			close(listen_sd);
+			pthread_exit(NULL);
+		}	
 										
 		// Assegno a client_sd il descrittore del socket dove comunicare con il client
 		*client_sd = accept(listen_sd, (struct sockaddr*) &my_addr, (socklen_t*) &addr_len);
+		if (*client_sd == -1) {
+			perror("Errore nella accept:");
+			close(listen_sd);
+			free(client_sd);
+			pthread_exit(NULL);
+		}
 
 		// Avvio il thread relativo al client passandogli il socket su cui comunicare.
 		// Il descrittore client_thread verrà sovrascritto ogni volta, ma questo non genera problemi.
-		pthread_create(&client_thread, NULL, handle_client, client_sd);
+		ret = pthread_create(&client_thread, NULL, handle_client, client_sd);
+		if (ret != 0) {
+			fprintf(stderr, "Errore nella creazione di un thread\n");
+			close(*client_sd);
+			close(listen_sd);
+			free(client_sd);
+			pthread_exit(NULL);
+		}
 	}
 
 	return 0;
@@ -72,7 +90,7 @@ void refresh_screen()
 	{
 		char* scoreboard = player_generate_scoreboard(i);		// ottengo il buffer con la classifica per il tema 'i'
 		printf(	"%s\n", scoreboard);	
-		free(scoreboard);										// libero la memoria dinamica
+		free(scoreboard);										// libero la memoria dinamica della classifica
 	}
 
 	// Per ogni tema, stampo i giocatori che l'hanno completato
@@ -82,15 +100,14 @@ void refresh_screen()
 		printf(	"Quiz Tema %d completato\n"
 				"%s					\n", i + 1, target_players);
 
-		free(target_players);											// libero la memoria dinamica
+		free(target_players);											// libero la memoria dinamica del buffer dei giocatori
 	}
 
 	printf(BIG_SEPARATOR);	
 
-	free(all_players);													// libero la memoria dinamica
-	free(all_themes);													// libero la memoria dinamica
+	free(all_players);													// libero la memoria dinamica del buffer dei giocatori
+	free(all_themes);													// libero la memoria dinamica del buffer dei temi
 }
-
 
 void* handle_client(void* socket_pointer)
 {
@@ -124,8 +141,7 @@ void* handle_client(void* socket_pointer)
     	}
 	}
 
-	refresh_screen();										// si è aggiunto un player: aggiorno lo schermo							
-	
+	refresh_screen();																
 	theme_count = QUIZ_COUNT;
 	my_send(sd, &theme_count, sizeof(int), BINARY);			// invio al client il numero di temi disponibili
 
@@ -136,7 +152,7 @@ void* handle_client(void* socket_pointer)
 	{
 		int 	theme_choice;				// Tema scelto dal client								
 		int 	question_count;				// Numero di domande previste dal tema scelto dal client
-		int i;
+		int i = 0;
 
 		// Riempio il buffer con i temi a cui il client non ha ancora giocato
 		char *themes = quiz_filter_by_state(client_player, QUIZ_NEW);
@@ -177,41 +193,49 @@ void* handle_client(void* socket_pointer)
 		refresh_screen();
 
 		question_count = QUESTION_COUNT;
-		my_send(sd, &question_count, sizeof(int), BINARY);
+		my_send(sd, &question_count, sizeof(int), BINARY);	// invio al client le domande previste da questo tema
 
-		for (i = 0; i < QUESTION_COUNT; ++i) 
+		while (i < QUESTION_COUNT) 
 		{
-			char cl_answer[MAX_LINE_LEN];
+			char client_answer[MAX_LINE_LEN];
 
-			my_send(sd, quiz_fetch_question(theme_choice, i), MAX_LINE_LEN, TEXT);
-			my_recv(sd, cl_answer, MAX_LINE_LEN, TEXT);
+			my_send(sd, quiz_fetch_question(theme_choice, i), MAX_LINE_LEN, TEXT);	// invio la domanda 'i'
+			my_recv(sd, client_answer, MAX_LINE_LEN, TEXT);							// ricevo la risposta del client
 		
-			if (strcmp(cl_answer, "show score") == 0) 
+			// il client ha inviato 'show score': gli invio le classifiche
+			if (strcmp(client_answer, "show score") == 0) 
 			{
 				int j;
 				for (j = 0; j < QUIZ_COUNT; ++j)
 				{
 					char *scoreboard = player_generate_scoreboard(j);
-					my_send(sd, scoreboard, strlen(scoreboard) + 1, TEXT);
+					my_send(sd, scoreboard, strlen(scoreboard) + 1, TEXT);			// invio, per ogni tema, la sua classifica
 					free(scoreboard);
 				}
-				--i;
+				// Visto che il client non ha risposto alla domanda ma ha inviato un comando
+            	// client e server non incrementano il contatore (i): in questo modo dopo 
+            	// le classifiche il invio di nuovo la stessa domanda e il l'utente puó rispondere.
 				continue;
 			}
 
-			if (strcmp(cl_answer, "endquiz") == 0) 
+			// il client ha inviato endquiz: termino il quiz, faccio logout e lo disconnetto
+			if (strcmp(client_answer, "endquiz") == 0) 		
 			{
-				player_stop_quiz(client_player, theme_choice);
-				player_logout(client_player);
+				player_stop_quiz(client_player, theme_choice);	// il quiz che stava facendo viene contato come terminato
+				player_logout(client_player);					// il player viene messo tra i player offline e i punteggi vanno persi
 				
 				refresh_screen();
-
-				pthread_exit(NULL);
+				
+				close(sd);										// chiudo il socket
+				free(socket_pointer);
+				free(themes);									// libero la memoria dinamica del socket descriptor	
+				pthread_exit(NULL);						// termino il thread
 			}
 
 			strcpy(feedback, "Risposta sbagliata");
 
-			if (strcasecmp(cl_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
+			// Controllo se la risposta é corretta senza fare distinzioni tra maiuscole e minuscole
+			if (strcasecmp(client_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
 			{
 				player_update_score(client_player, theme_choice, 1);
 				refresh_screen();
@@ -219,17 +243,19 @@ void* handle_client(void* socket_pointer)
 				strcpy(feedback, "Risposta corretta");
 			}
 
-			my_send(sd, feedback, strlen(feedback) + 1, TEXT);
+			my_send(sd, feedback, strlen(feedback) + 1, TEXT);	// invio l'esito della domanda	
+			++i;												// incremento il contatore
 		}	
-		player_stop_quiz(client_player, theme_choice);
+		player_stop_quiz(client_player, theme_choice);			// ho finito le domande: termino il quiz
 		refresh_screen();
 
-		free(themes);
+		free(themes);											// libero la memoria dinamica del buffer dei temi
 	}
-	player_logout(client_player);
+	player_logout(client_player);								// temi esauriti: faccio logout e disconnetto
 	refresh_screen();
-	free(socket_pointer);									
-	pthread_exit(NULL);
+	close(sd);													// chiudo il socket
+	free(socket_pointer);										// libero la memoria dinamica del socket descriptor	
+	pthread_exit(NULL);									// termino il thread
 }
 
 

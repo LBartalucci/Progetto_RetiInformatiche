@@ -15,20 +15,34 @@ extern quiz            quizzes[QUIZ_COUNT];                 // Array di quiz
 // Inzializza le due liste, il mutex, e l'array di quiz
 void trivia_init()
 {
-	int i;
+	int i, ret;
     
     online_players = NULL;
     online_players_count = (int *)malloc(sizeof(int));      // contatore allocato nell'heap in modo che sia condiviso
+    if (online_players_count == NULL) {
+        fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
+        exit(EXIT_FAILURE);
+    }
+    
     *online_players_count = 0;                          
 
-    pthread_mutex_init(&player_list_mutex, NULL);           // mutex inizializzato con attributi di default: parte da 1
+    ret = pthread_mutex_init(&player_list_mutex, NULL);           // mutex inizializzato con attributi di default: parte da 1
+    if (ret != 0) {
+        fprintf(stderr, "Errore nell'inizializzazione del mutex\n");
+        exit(EXIT_FAILURE);
+    }
 
     for (i = 0; i < QUIZ_COUNT; ++i) 
 	{
         char file_path[MAX_PATH_LEN];
         	
-        sprintf(file_path, "./quiz/quiz%d.txt", i);         // costruisco il path del file 
-        quiz_load(&quizzes[i], file_path);                  // carico tema, domande e risposte da quel file
+        ret = sprintf(file_path, "./quiz/quiz%d.txt", i);         // costruisco il path del file 
+        if (ret <= 0) {
+            fprintf(stderr, "Errore nella funzione sprintf\n");
+            exit(EXIT_FAILURE);
+        }
+
+        quiz_load(&quizzes[i], file_path);                        // carico tema, domande e risposte da quel file
     }
 }
 
@@ -36,8 +50,13 @@ void trivia_init()
 // Crea un player con nome 'name' (se disponibile) e lo inserisce in online_players. Ritorna un puntatore al player
 player *player_create(char *name)
 {
+    int ret;
     player *curr, *prev;                            // Puntatori per inserimento in coda
     player *p = (player *)malloc(sizeof(player));   // Nuovo player
+    if (p == NULL) {
+        fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
+        pthread_exit(NULL);
+    }
 
     strcpy(p->name, name);                          // copio il nome
     for (int i = 0; i < QUIZ_COUNT; ++i) 
@@ -48,7 +67,11 @@ player *player_create(char *name)
     p->next = NULL;                                 // lo inserirò in coda
 
 
-    pthread_mutex_lock(&player_list_mutex);         // aspetto di avere accesso alla lista
+    ret = pthread_mutex_lock(&player_list_mutex);         // aspetto di avere accesso alla lista
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     if (online_players == NULL) 
     {
@@ -60,7 +83,12 @@ player *player_create(char *name)
         {
             if (strcmp(curr->name, name) == 0)                  // se esiste già un player con quel nome 
             {
-                pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
+                ret = pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
+                if (ret != 0) {
+                    fprintf(stderr, "Errore nella unlock del mutex\n");
+                    pthread_exit(NULL);
+                }
+
                 free(p);                                        // libero la memoria dinamica
                 return NULL;                                    // ritorno NULL
             }
@@ -70,23 +98,36 @@ player *player_create(char *name)
         prev->next = p;                             // inserisco in coda
     }
     ++(*online_players_count);                      // incremento il contatore             
-    pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
+    ret = pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
     return p;
 }
 
 // Trasferisce (se presente) il player con nome 'name' da offline_players a online_players. Ritorna un puntatore al player
 player *player_login(char *name)
 {
+    int ret;
     player *curr, *prev = NULL;                     // Puntatori per inserimento e estrazione
     player *p = NULL;                               // Player
     
-    pthread_mutex_lock(&player_list_mutex);         // aspetto di avere accesso alla lista
+    ret = pthread_mutex_lock(&player_list_mutex);         // aspetto di avere accesso alla lista
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     for (curr = offline_players; curr != NULL; curr = curr->next)
     {
         if (strcmp(curr->name, name) == 0)                      // estraggo il giocatore con nome 'name' da offline_players
         {
             p = (player *)malloc(sizeof(player));
+            if (p == NULL) {
+                fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
+                pthread_exit(NULL);
+            }
             p = curr;
 
             if (prev == NULL)
@@ -104,7 +145,11 @@ player *player_login(char *name)
 
     if (p == NULL)
     {
-        pthread_mutex_unlock(&player_list_mutex);              // giocatore non presente: ritorno NULL
+        ret = pthread_mutex_unlock(&player_list_mutex);              // giocatore non presente: ritorno NULL
+        if (ret != 0) {
+            fprintf(stderr, "Errore nella unlock del mutex\n");
+            pthread_exit(NULL);
+        }
         return NULL;
     }
 
@@ -124,48 +169,84 @@ player *player_login(char *name)
         prev->next = p;
     }
     ++(*online_players_count);                      // incremento il contatore
-    pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
-
+    
+    ret = pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
     return p;
 }
 
 // Cambia lo stato del quiz 'theme_id' per il player 'p' in QUIZ_ACTIVE
 void player_start_quiz(player *p, int theme_id)
 {
-    pthread_mutex_lock(&player_list_mutex);     // accesso in scrittura alla lista: serve il mutex
+    int ret;
+    ret = pthread_mutex_lock(&player_list_mutex);     // accesso in scrittura alla lista: serve il mutex
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     p->quiz_infos[theme_id].state = QUIZ_ACTIVE;
 
-    pthread_mutex_unlock(&player_list_mutex);
+    ret = pthread_mutex_unlock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
 }
 
 // Cambia lo stato del quiz 'theme_id' per il player 'p' in QUIZ_DONE
 void player_stop_quiz(player *p, int theme_id)
 {
-    pthread_mutex_lock(&player_list_mutex);     // accesso in scrittura alla lista: serve il mutex
+    int ret;
+    ret = pthread_mutex_lock(&player_list_mutex);     // accesso in scrittura alla lista: serve il mutex
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     p->quiz_infos[theme_id].state = QUIZ_DONE;
 
-    pthread_mutex_unlock(&player_list_mutex);
+    ret = pthread_mutex_unlock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
 }
 
 // Aumenta il punteggio del player 'p' nel quiz 'theme_id' di 'points' punti
 void player_update_score(player *p, int theme_id, int points)
 {
-    pthread_mutex_lock(&player_list_mutex);     // accesso in scrittura alla lista: serve il mutex
+    int ret;
+    ret = pthread_mutex_lock(&player_list_mutex);     // accesso in scrittura alla lista: serve il mutex
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     p->quiz_infos[theme_id].score += points;
 
-    pthread_mutex_unlock(&player_list_mutex);
+    ret = pthread_mutex_unlock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
 }
 
 // Trasferisce (se presente) il player 'p' da online_players a offline_players
 void player_logout(player* p) 
 {
     player *curr, *prev = NULL;                     // puntatori per inserimento e estrazione
-    int i;
+    int i, ret;
 
-    pthread_mutex_lock(&player_list_mutex);         // aspetto di avere accesso alla lista
+    ret = pthread_mutex_lock(&player_list_mutex);         // aspetto di avere accesso alla lista
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
+
     for (i = 0; i < QUESTION_COUNT; ++i)
     {
         p->quiz_infos[i].score = 0;                 // azzero i punteggi del player
@@ -205,7 +286,11 @@ void player_logout(player* p)
         prev->next = p;
     }
 
-    pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
+    ret = pthread_mutex_unlock(&player_list_mutex);       // lascio il mutex
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
 }
 
 // Carica nei buffer del quiz 'q' il contenuto del file 'path' 
@@ -216,6 +301,10 @@ void quiz_load(quiz *q, const char *path)
     char* c;
     
     file = fopen(path, "r");                        // apro il file in sola lettura
+    if (file == NULL) {
+        perror("Errore nell'apertura di un file:");
+        exit(EXIT_FAILURE);
+    }
 
     fgets(q->theme, MAX_LINE_LEN, file);            // estraggo il tema dal file 
     c = strchr(q->theme, '\n');                     // rimuovo il \n
@@ -263,12 +352,17 @@ char* quiz_filter_by_state(player *p, qstate target_state)
 {
     char *target_themes;
     int i, bytes_written = 0;
+    int ret;
 
     // La dimensione massima del buffer é QUIZ_COUNT * ( 6 + MAX_LINE_LEN + 1)
     //  - QUIZ_COUNT: numero di temi nel quiz
     //  - MAX_LINE_LEN: massima lunghezza del tema
     //  - 6 + 1: caratteri aggiuntivi (numero tema, '-', '\n' e ' ')
     target_themes = malloc(QUIZ_COUNT * ( 6 + MAX_LINE_LEN + 1));
+    if (target_themes == NULL) {
+        fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
+        pthread_exit(NULL);
+    }
 
     // in questa funzione non serve il mutex: sono sicuro che nessun 
     // altro thread sta lavorando con lo stato del player 'p'
@@ -280,7 +374,12 @@ char* quiz_filter_by_state(player *p, qstate target_state)
         //  - il tema 'i' é nello stato target_state per il player 'p'
         if ((p == NULL)  || (p->quiz_infos[i].state == target_state))
         {           
-            int ret = sprintf(target_themes + bytes_written, "%d - %s\n", i + 1, quizzes[i].theme);     
+            ret = sprintf(target_themes + bytes_written, "%d - %s\n", i + 1, quizzes[i].theme);     
+            if (ret <= 0) {
+                fprintf(stderr, "Errore nella funzione sprintf\n");
+                pthread_exit(NULL);
+            }
+
             bytes_written += ret;
         }
     }
@@ -298,17 +397,26 @@ char* quiz_filter_by_state(player *p, qstate target_state)
 char* player_filter_by_state(int theme_id, qstate target_state)
 {
     player *p;
-    int bytes_written = 0;
+    int ret, bytes_written = 0;
     
     // La dimensione massima del buffer é (*online_players_count) * (3 + MAX_NAME_LEN + 1)
     //  - *online_players_count: numero di player online
     //  - MAX_NAME_LEN: massima lunghezza del nome
     //  - 3 + 1: caratteri aggiuntivi ('-', '\n' e ' ')
+ 
     char *target_players = (char *)malloc((*online_players_count) * (3 + MAX_NAME_LEN + 1));
+    if (target_players == NULL) {
+        fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
+        pthread_exit(NULL);
+    }
 
     // in questa funzione serve il mutex: altri thread potrebbero aggiungere 
     // o togliere player dalla lista nel mentre io la sto scorrendo 
-    pthread_mutex_lock(&player_list_mutex);
+    ret = pthread_mutex_lock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     for (p = online_players; p != NULL; p = p->next)
     {
@@ -317,12 +425,20 @@ char* player_filter_by_state(int theme_id, qstate target_state)
         //  - il tema 'theme_id' é nello stato target_state per il player 'p'
         if ((target_state == QUIZ_ANY) || (p->quiz_infos[theme_id].state == target_state))
         {
-            int ret = sprintf(target_players + bytes_written, " - %s\n", p->name);
+            ret = sprintf(target_players + bytes_written, " - %s\n", p->name);
+            if (ret <= 0) {
+                fprintf(stderr, "Errore nella funzione sprintf\n");
+                pthread_exit(NULL);
+            }
             bytes_written += ret;
         }
     }
 
-    pthread_mutex_unlock(&player_list_mutex);
+    ret = pthread_mutex_unlock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     if (bytes_written == 0)
     {
@@ -353,7 +469,12 @@ char* player_generate_scoreboard(int theme_id)
     int i, j; 
     int ret, bytes_written = 0;
 
-    pthread_mutex_lock(&player_list_mutex);
+    ret = pthread_mutex_lock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
+    
     for (p = online_players; p != NULL; p = p->next)
     {
         // registro in players_ranking i player che:
@@ -366,8 +487,11 @@ char* player_generate_scoreboard(int theme_id)
             ranked_players_count++;                                                        // aggiorno il contatore
         }
     }
-    pthread_mutex_unlock(&player_list_mutex);       // ho copiato quello che mi serve: lascio il mutex
-
+    ret = pthread_mutex_unlock(&player_list_mutex);       // ho copiato quello che mi serve: lascio il mutex
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     // ordino le prime 'ranked_players_count' posizioni di 'players_ranking'
     for (i = 0; i < ranked_players_count - 1; i++)
@@ -392,14 +516,26 @@ char* player_generate_scoreboard(int theme_id)
     //  - 5 + 4: caratteri aggiuntivi (punteggio, '-', '\n' e ' ')
     //  - MAX_LINE_LEN: riga aggiuntiva per la scritta 'Classifica Tema %d\n'
     scoreboard = (char *)malloc((ranked_players_count * ( 5 + MAX_NAME_LEN + 4)) + MAX_LINE_LEN);
+    if (scoreboard == NULL) {
+        fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
+        pthread_exit(NULL);
+    }
 
     ret = sprintf(scoreboard + bytes_written, "Classifica Tema %d\n", theme_id + 1);
+    if (ret <= 0) {
+        fprintf(stderr, "Errore nella funzione sprintf\n");
+        pthread_exit(NULL);
+    }
     bytes_written += ret;
 
     for (i = 0; i < ranked_players_count; i++)
     {
         // scrivo nomi e punteggi in 'scoreboard' prelevandoli da 'players_ranking'
         ret = sprintf(scoreboard + bytes_written, "%s - %d\n", players_ranking[i].name, players_ranking[i].score);
+        if (ret <= 0) {
+            fprintf(stderr, "Errore nella funzione sprintf\n");
+            pthread_exit(NULL);
+        }
         bytes_written += ret;
     }
 
