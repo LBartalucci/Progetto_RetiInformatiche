@@ -1,9 +1,13 @@
-# Variabili
+# Compilatore
 CC = gcc
+
+# Flag
 CFLAGS = -Wall -g
+
+# Directory con file oggetto
 OBJ_DIR = obj
 
-# File sorgenti
+# Sorgenti
 CLIENT_SOURCES = client.c modclient/libclient.c 
 SERVER_SOURCES = server.c modserver/libserver.c 
 
@@ -11,7 +15,7 @@ SERVER_SOURCES = server.c modserver/libserver.c
 CLIENT_OBJECTS = $(CLIENT_SOURCES:%.c=$(OBJ_DIR)/%.o)
 SERVER_OBJECTS = $(SERVER_SOURCES:%.c=$(OBJ_DIR)/%.o)
 
-# Target
+# Eseguibili
 CLIENT_TARGET = client
 SERVER_TARGET = server
 
