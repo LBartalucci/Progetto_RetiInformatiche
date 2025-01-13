@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <pthread.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
@@ -15,13 +16,17 @@ int     client_sd;              // Socket per la comunicazione client - server
 int     theme_count;            // Numero di quiz (non noto a priori)
 char    buffer [BUFFER_SIZE];   // Buffer generico per la comunicazione
 
+int     port;                   // Porta sulla quale si connette il client
+
 void start_quiz();              // Implementa la gestione di domande e risposte di un tema
 
 int main(int argc, char *argv[])
 {
     struct sockaddr_in server_addr;
-    int ret, port;                                           
+    int ret;                                           
     
+    system("clear");
+
     // controllo che l'utente abbia messo tutti gli argomenti e nel caso termino il programma
     if (argc != 2)          
     {
@@ -89,7 +94,8 @@ int main(int argc, char *argv[])
         if (strcmp(buffer, "TEMI ESAURITI") == 0)          
         {
             printf( "Temi esauriti\n");
-            break;
+            close(client_sd);
+            exit(EXIT_SUCCESS);
         }
 
         printf( BIG_SEPARATOR                               // stampo i temi disponibili
@@ -125,8 +131,9 @@ int main(int argc, char *argv[])
     return 0;
 }
 
+
 void start_quiz(){
-    int question_count, i = 0;
+    int question_count, ret, i = 0;
 
     // il server comunica il numero di domande previste da questo tema
     cl_recv(client_sd, &question_count, sizeof(int), BINARY);    
@@ -158,11 +165,26 @@ void start_quiz(){
             continue;                                            
         }
 
-        // l'utente ha digitato endquiz: il server lo sà e entrambi chiudiamo la connessione
+        // Il client ha digitato endquiz:
+        //  - chiudo questo socket
+        //  - riavvio un nuovo client
         if (strcmp(buffer, "endquiz") == 0)                      
         {
-            close(client_sd);
-            exit(EXIT_SUCCESS);                                  
+            char port_arg[16];                       // Buffer contenente il numero di porta scritto come stringa
+            close(client_sd);                        // chiudo questo socket
+            
+            ret = sprintf(port_arg, "%d", port);     // riempio il buffer creando la stringa con il numero di porta
+            if (ret <= 0) {
+                fprintf(stderr, "Errore nella funzione sprintf\n");
+                exit(EXIT_FAILURE);
+            }
+
+            // Avvio un nuovo client passandogli come argomento 
+            // la porta utilizzata da quello precendete.
+            execl("./client", "./client", port_arg, NULL);                     
+
+            perror("Errore nella execl");       // Se sono arrivato qua c'è stato qualche errore
+            exit(EXIT_FAILURE);                                                
         }
 
         cl_recv(client_sd, buffer, BUFFER_SIZE, TEXT);         // ricevo l'esito della risposta del client

@@ -712,7 +712,7 @@ void sv_recv(int socket, void* buffer, int max_len, net_protocol protocol, playe
     int msg_len;
     int ret, byte_read = 0;
 
-	ret = recv(socket, &msg_len, sizeof(msg_len), 0);                       // ricevo la dimesione del messaggio successivo
+	ret = recv(socket, &msg_len, sizeof(msg_len), 0);                     // ricevo la dimesione del messaggio successivo
     if (ret == -1) {
         if (p != NULL) {
             player_logout(p->name);
@@ -723,11 +723,15 @@ void sv_recv(int socket, void* buffer, int max_len, net_protocol protocol, playe
         pthread_exit(NULL);
     }
     if (ret == 0) {                                                     
-        if (p != NULL) {
+        if (p != NULL) {  
             player_logout(p->name);
+            fprintf(stderr, "Client '%s' disconnesso\n", p->name);
+
+            // Se un client si disconnette mostro questo messaggio per 1 secondo
+            // dopo aver fatto questo stampo lo stato aggiornato del gioco.      
+            sleep(1);
             refresh_screen();
         }
-        fprintf(stderr, "Client '%s' disconnesso\n", p->name);
         close(socket);
         pthread_exit(NULL);
     }
@@ -753,9 +757,11 @@ void sv_recv(int socket, void* buffer, int max_len, net_protocol protocol, playe
             if (ret == 0) {
                 if (p != NULL) {
                     player_logout(p->name);
+                    fprintf(stderr, "Client '%s' disconnesso\n", p->name);
+                    
+                    sleep(1);
                     refresh_screen();
                 }
-                fprintf(stderr, "Client '%s' disconnesso\n", p->name);
                 close(socket);
                 pthread_exit(NULL);
             }       
@@ -778,9 +784,11 @@ void sv_recv(int socket, void* buffer, int max_len, net_protocol protocol, playe
         if (ret == 0) {
             if (p != NULL) {
                 player_logout(p->name);
+                fprintf(stderr, "Client '%s' disconnesso\n", p->name);
+                    
+                sleep(1);
                 refresh_screen();
             }
-            fprintf(stderr, "Client '%s' disconnesso\n", p->name);
             close(socket);
             pthread_exit(NULL);
         } 

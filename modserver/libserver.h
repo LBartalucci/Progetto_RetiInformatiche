@@ -7,10 +7,7 @@
 
 // Numero di domande (e quindi di risposte) per ogni quiz: nella mia implementazione 
 // ogni quiz contiene lo stesso numero di domande
-#define QUESTION_COUNT 5 
-
-// Lunghezza massima del path relativo dei vari file quiz
-#define MAX_PATH_LEN 32        
+#define QUESTION_COUNT 5        
 
 // Porta su cui é in ascolto il server
 #define SERVER_PORT         5678    

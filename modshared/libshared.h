@@ -2,9 +2,11 @@
 #ifndef LIBSHARED_H
 #define LIBSHARED_H
 
-#define MAX_NAME_LEN    32          // massima lunghezza di un username
-#define MAX_LINE_LEN    64          // massima lunghezza di una riga di un file quiz (e quindi di domande e risposte)
-#define MAX_ERROR_LEN   64          // massima lunghezza di un messaggio di errore dal server
+#define MAX_NAME_LEN    32          // Massima lunghezza di un username
+#define MAX_LINE_LEN    64          // Massima lunghezza di una riga di un file quiz (e quindi di domande e risposte)
+#define MAX_ERROR_LEN   64          // Massima lunghezza di un messaggio di errore dal server
+
+#define MAX_PATH_LEN 32             // Lunghezza massima del path relativo dei vari file 
 
 #define SMALL_SEPARATOR "+----------------+\n"                      // separatore piccolo
 #define BIG_SEPARATOR   "+----------------------------------+\n"    // separatore grande

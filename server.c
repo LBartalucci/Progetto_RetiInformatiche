@@ -21,9 +21,6 @@ pthread_mutex_t player_list_mutex;                   // Mutex per accesso alle d
 quiz            quizzes[QUIZ_COUNT];                 // Array di quiz
 	
 
-// Stampa a video lo stato del gioco	
-void refresh_screen();
-
 // Gestisce tutte le azioni di un client
 void* handle_client(void* socket_pointer);
 
@@ -185,7 +182,10 @@ void* handle_client(void* socket_pointer)
 				continue;
 			}
 
-			// il client ha inviato endquiz: termino il quiz, faccio logout e lo disconnetto
+			// Il client ha inviato endquiz: 
+			//  - termino il quiz
+			//  - faccio logout e termino i quiz
+			//  - chiudo il socket e termino il thread
 			if (strcmp(client_answer, "endquiz") == 0) 		
 			{
 				player_logout(client_player->name);				// il player viene messo tra i player offline e i punteggi vanno persi
