@@ -668,7 +668,7 @@ void sv_send(int socket, void* buffer, int len, net_protocol protocol, player* p
             player_logout(p->name);
             refresh_screen();
         }
-        perror("Errore nella send");
+        perror("Errore nella send (probabile client disconnesso)");
         close(socket);
         pthread_exit(NULL);
     }
@@ -682,7 +682,7 @@ void sv_send(int socket, void* buffer, int len, net_protocol protocol, player* p
                     player_logout(p->name);
                     refresh_screen();
                 }
-                perror("Errore nella send");
+                perror("Errore nella send (probabile client disconnesso)");
                 close(socket);
                 pthread_exit(NULL);
             }   
@@ -698,7 +698,7 @@ void sv_send(int socket, void* buffer, int len, net_protocol protocol, player* p
                 player_logout(p->name);
                 refresh_screen();
             }
-            perror("Errore nella send");
+            perror("Errore nella send (probabile client disconnesso)");
             close(socket);
             pthread_exit(NULL);
         } 

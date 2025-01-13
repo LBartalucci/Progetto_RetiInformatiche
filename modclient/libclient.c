@@ -77,7 +77,7 @@ void cl_send(int socket, void* buffer, int len, net_protocol protocol)
     
     ret = send(socket, &net_len, sizeof(net_len), MSG_NOSIGNAL);            // comunico la dimensione del messaggio successivo
     if (ret == -1) {
-        perror("Errore nella send");
+        perror("Errore nella send (probabile server disconnesso)");
         close(socket);
         pthread_exit(NULL);
     }
@@ -87,7 +87,7 @@ void cl_send(int socket, void* buffer, int len, net_protocol protocol)
         do {                                                                // invio una stringa: potrebbero servirmi più send
             ret = send(socket, (char*)(buffer) + byte_sent, len - byte_sent, MSG_NOSIGNAL);
             if (ret == -1) {
-                perror("Errore nella send");
+                perror("Errore nella send (probabile server disconnesso)");
                 close(socket);
                 pthread_exit(NULL);
             }   
@@ -99,7 +99,7 @@ void cl_send(int socket, void* buffer, int len, net_protocol protocol)
     {
         ret = send(socket, (int*)buffer, sizeof(int), MSG_NOSIGNAL);        // invio un intero: sono sicuro che non é necessaria più di una send
         if (ret == -1) {
-            perror("Errore nella send");
+            perror("Errore nella send (probabile server disconnesso)");
             close(socket);
             pthread_exit(NULL);
         } 

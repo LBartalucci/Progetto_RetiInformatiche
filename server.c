@@ -200,8 +200,8 @@ void* handle_client(void* socket_pointer)
 
 			strcpy(feedback, "Risposta sbagliata");
 
-			// Controllo se la risposta é corretta 
-			if (strcmp(client_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
+			// Controllo se la risposta é corretta senza distinguere tra maiscole e minuscole
+			if (strcasecmp(client_answer, quiz_fetch_answer(theme_choice, i)) == 0) 
 			{
 				player_update_score(client_player, theme_choice, 1);
 				refresh_screen();

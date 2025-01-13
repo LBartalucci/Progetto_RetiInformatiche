@@ -134,7 +134,7 @@ void start_quiz(){
     while (i < question_count) 
     {
         cl_recv(client_sd, buffer, BUFFER_SIZE, TEXT);          // ricevo la domanda numero 'i' dal server
-        printf("Domanda: %s\n\nRisposta: ", buffer);
+        printf("Domanda %d: %s\n\nRisposta: ", i + 1, buffer);
         inputline(buffer, BUFFER_SIZE);                         // chiedo all'utente la sua risposta
 
         // invio al server la risposta dell'utente 

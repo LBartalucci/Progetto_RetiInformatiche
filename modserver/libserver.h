@@ -3,7 +3,7 @@
 
 // Numero di quiz presenti: aggiungendo un nuovo file quiz nella cartella quiz/
 // e incrementando questa constante si aggiunge un quiz al gioco
-#define QUIZ_COUNT 4            
+#define QUIZ_COUNT 3            
 
 // Numero di domande (e quindi di risposte) per ogni quiz: nella mia implementazione 
 // ogni quiz contiene lo stesso numero di domande
