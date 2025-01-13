@@ -2,6 +2,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <pthread.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
 
 #include "libserver.h"
 
@@ -12,11 +17,49 @@ extern pthread_mutex_t player_list_mutex;                   // Mutex per accesso
 
 extern quiz            quizzes[QUIZ_COUNT];                 // Array di quiz
 
+
+// Inizializza un socket server, in ascolto sulla porta specificata e all'indirizzo 127.0.0.1
+// Ritorna il socket descriptor del socket creato.
+int server_socket_init(struct sockaddr_in *my_addr, size_t *addr_len)
+{
+    int ret;
+
+    // Creo il socket: 
+    //  - AF_INET: utilizzo IPv4
+    //  - SOCK_STREAM: utilizzo TCP/IP
+    //  - 0: parametri default
+    int sd = socket(AF_INET, SOCK_STREAM, 0);
+    if (sd == -1) {
+        perror("Errore nella creazione del socket");
+        pthread_exit(NULL);
+    }
+    
+    my_addr->sin_family = AF_INET;                              // imposto il tipo di indirizzo su IPv4
+    my_addr->sin_port = htons(SERVER_PORT);                     // converto il numero di porta dal formato host a quello di rete
+    inet_pton(AF_INET, "127.0.0.1", &my_addr->sin_addr);        // assegno l'indirizzo IP a sin_addr
+
+    ret = bind(sd, (struct sockaddr *)my_addr, *addr_len);            // collego sd a indirizzo e porta specificati in my_addr.       
+    if (ret == -1) {
+        perror("Errore nella bind");
+        close(sd);
+        pthread_exit(NULL);
+    }
+
+    ret = listen(sd, MAX_PLAYERS_WAITING);                            // metto il socket in stato di ascolto
+    if (ret == -1) {
+        perror("Errore nella listen");
+        close(sd);
+        pthread_exit(NULL);
+    }
+    return sd;
+}
+
 // Inzializza le due liste, il mutex, e l'array di quiz
 void trivia_init()
 {
 	int i, ret;
     
+    offline_players = NULL;
     online_players = NULL;
     online_players_count = (int *)malloc(sizeof(int));      // contatore allocato nell'heap in modo che sia condiviso
     if (online_players_count == NULL) {
@@ -235,30 +278,29 @@ void player_update_score(player *p, int theme_id, int points)
     }
 }
 
-// Trasferisce (se presente) il player 'p' da online_players a offline_players
-void player_logout(player* p) 
+// Trasferisce (se presente) il player con nome 'name' da online_players a offline_players
+// Se il player era a metá di un quiz, questo viene segnato come completato.
+void player_logout(char *name) 
 {
+    player* p;                                      // descrittore del player con nome username (da trovare)
     player *curr, *prev = NULL;                     // puntatori per inserimento e estrazione
     int i, ret;
 
-    ret = pthread_mutex_lock(&player_list_mutex);         // aspetto di avere accesso alla lista
+    ret = pthread_mutex_lock(&player_list_mutex);   // aspetto di avere accesso alla lista
     if (ret != 0) {
         fprintf(stderr, "Errore nella lock del mutex\n");
         pthread_exit(NULL);
     }
 
-    for (i = 0; i < QUESTION_COUNT; ++i)
-    {
-        p->quiz_infos[i].score = 0;                 // azzero i punteggi del player
-    }
-
     for (curr = online_players; curr != NULL; curr = curr->next)
     {
-        if (curr == p)                              // estraggo da online players: verrà trovato di sicuro
+        if (strcmp(curr->name, name) == 0)          // estraggo da online players: verrà trovato di sicuro
         {
+            p = curr;                               // player trovato: mi salvo il puntatore
+
             if (prev == NULL)
             {
-                online_players = curr->next;
+                online_players = curr->next;        // estrazione in testa 
             }
             else
             {
@@ -269,7 +311,16 @@ void player_logout(player* p)
         }
         prev = curr;
     }                                               
-                                                    
+
+    for (i = 0; i < QUESTION_COUNT; ++i)
+    {
+        p->quiz_infos[i].score = 0;                 // azzero i punteggi del player
+        
+        if (p->quiz_infos[i].state == QUIZ_ACTIVE) 
+        {
+            p->quiz_infos[i].state = QUIZ_DONE;     // marchio i quiz lasciati a metá come completati 
+        }
+    }                                 
     p->next = NULL;                                 // inserimento in coda in offline_players                          
 
     if (offline_players == NULL) 
@@ -346,7 +397,7 @@ char* quiz_fetch_answer(int theme_id, int question_index)
 }
 
 
-// Ritorna un buffer contenente tutti i quiz che si trovano nello stato target_state per il player 'p'.
+// Ritorna un buffer contenente tutti i quiz che si trovano nello stato 'target_state' per il player 'p'.
 // Passando NULL nel campo player* la funzione ritorna tutti i temi
 char* quiz_filter_by_state(player *p, qstate target_state)
 {
@@ -364,8 +415,12 @@ char* quiz_filter_by_state(player *p, qstate target_state)
         pthread_exit(NULL);
     }
 
-    // in questa funzione non serve il mutex: sono sicuro che nessun 
-    // altro thread sta lavorando con lo stato del player 'p'
+    // accedo ad una struttura dati condivisa: prendo il mutex
+    ret = pthread_mutex_lock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella lock del mutex\n");
+        pthread_exit(NULL);
+    }
 
     for (i = 0; i < QUIZ_COUNT; ++i)                            
     {
@@ -377,11 +432,22 @@ char* quiz_filter_by_state(player *p, qstate target_state)
             ret = sprintf(target_themes + bytes_written, "%d - %s\n", i + 1, quizzes[i].theme);     
             if (ret <= 0) {
                 fprintf(stderr, "Errore nella funzione sprintf\n");
+                ret = pthread_mutex_unlock(&player_list_mutex);
+                
+                if (ret != 0) {
+                    fprintf(stderr, "Errore nella unlock del mutex\n");
+                    pthread_exit(NULL);
+                }
                 pthread_exit(NULL);
             }
-
             bytes_written += ret;
         }
+    }
+
+    ret = pthread_mutex_unlock(&player_list_mutex);
+    if (ret != 0) {
+        fprintf(stderr, "Errore nella unlock del mutex\n");
+        pthread_exit(NULL);
     }
 
     if (bytes_written == 0)                         // se non ho trovato nessun tema ritorno uno spazio
@@ -403,15 +469,13 @@ char* player_filter_by_state(int theme_id, qstate target_state)
     //  - *online_players_count: numero di player online
     //  - MAX_NAME_LEN: massima lunghezza del nome
     //  - 3 + 1: caratteri aggiuntivi ('-', '\n' e ' ')
- 
     char *target_players = (char *)malloc((*online_players_count) * (3 + MAX_NAME_LEN + 1));
     if (target_players == NULL) {
         fprintf(stderr, "Errore nell'allocazione della memoria dinamica\n");
         pthread_exit(NULL);
     }
 
-    // in questa funzione serve il mutex: altri thread potrebbero aggiungere 
-    // o togliere player dalla lista nel mentre io la sto scorrendo 
+    // accedo ad una struttura dati condivisa: prendo il mutex
     ret = pthread_mutex_lock(&player_list_mutex);
     if (ret != 0) {
         fprintf(stderr, "Errore nella lock del mutex\n");
@@ -428,12 +492,17 @@ char* player_filter_by_state(int theme_id, qstate target_state)
             ret = sprintf(target_players + bytes_written, " - %s\n", p->name);
             if (ret <= 0) {
                 fprintf(stderr, "Errore nella funzione sprintf\n");
+
+                ret = pthread_mutex_unlock(&player_list_mutex);
+                if (ret != 0) {
+                    fprintf(stderr, "Errore nella unlock del mutex\n");
+                    pthread_exit(NULL);
+                }
                 pthread_exit(NULL);
             }
             bytes_written += ret;
         }
     }
-
     ret = pthread_mutex_unlock(&player_list_mutex);
     if (ret != 0) {
         fprintf(stderr, "Errore nella unlock del mutex\n");
@@ -530,8 +599,8 @@ char* player_generate_scoreboard(int theme_id)
 
     for (i = 0; i < ranked_players_count; i++)
     {
-        // scrivo nomi e punteggi in 'scoreboard' prelevandoli da 'players_ranking'
-        ret = sprintf(scoreboard + bytes_written, "%s - %d\n", players_ranking[i].name, players_ranking[i].score);
+        // Scrivo nomi e punteggi in 'scoreboard' prelevandoli da 'players_ranking'
+        ret = sprintf(scoreboard + bytes_written, " - %s %d\n", players_ranking[i].name, players_ranking[i].score);
         if (ret <= 0) {
             fprintf(stderr, "Errore nella funzione sprintf\n");
             pthread_exit(NULL);
@@ -542,3 +611,178 @@ char* player_generate_scoreboard(int theme_id)
     return scoreboard;
 }
 
+
+// Mostra a video lo stato aggiornato del gioco
+void refresh_screen()
+{
+	char *all_themes = quiz_filter_by_state(NULL, QUIZ_ANY);	// ottengo il buffer con tutti i temi
+	char *all_players = player_filter_by_state(-1, QUIZ_ANY);	// ottengo il buffer con tutti i giocatori
+	int i;
+	
+	system("clear");											// pulisco il terminale
+	
+	printf(	BIG_SEPARATOR
+            "|           Trivia Quiz            |\n"
+			BIG_SEPARATOR
+			"Temi:							     \n"
+			"%s									 \r"
+			BIG_SEPARATOR
+			"\nPartecipanti (%d)				 \n"
+			"%s									 \n", all_themes, (*online_players_count), all_players);
+
+	// Per ogni tema, genero la sua classifica e la stampo
+	for (i = 0; i < QUIZ_COUNT; ++i) 
+	{
+		char* scoreboard = player_generate_scoreboard(i);		// ottengo il buffer con la classifica per il tema 'i'
+		printf(	"%s\n", scoreboard);	
+		free(scoreboard);										// libero la memoria dinamica della classifica
+	}
+
+	// Per ogni tema, stampo i giocatori che l'hanno completato
+	for (i = 0; i < QUIZ_COUNT; ++i) 
+	{
+		char* target_players = player_filter_by_state(i, QUIZ_DONE);	// ottengo il buffer con i giocatori che hanno terminato il quiz 'i'
+		printf(	"Quiz Tema %d completato\n"
+				"%s					\n", i + 1, target_players);
+
+		free(target_players);											// libero la memoria dinamica del buffer dei giocatori
+	}
+
+	printf(BIG_SEPARATOR);	
+
+	free(all_players);													// libero la memoria dinamica del buffer dei giocatori
+	free(all_themes);													// libero la memoria dinamica del buffer dei temi
+}
+
+// Invia sul socket 'socket' un buffer 'buffer' lungo 'len' byte utilizzando il protocollo 'protocol'
+// In caso di errore effettua il logout del player (se specificato) in modo che questo possa poi ricollegarsi.
+void sv_send(int socket, void* buffer, int len, net_protocol protocol, player* p)
+{
+    // Ad ogni send aggiungo MSG_NOSIGNAL per evitare che questa termini il processo in caso di disconnessione del destinatario
+    int ret, byte_sent = 0;
+    int net_len = htonl(len);                                               // converto la dimensione in formato di rete
+    
+    ret = send(socket, &net_len, sizeof(net_len), MSG_NOSIGNAL);            // comunico la dimensione del messaggio successivo
+    if (ret == -1) {
+        if (p != NULL) {
+            player_logout(p->name);
+            refresh_screen();
+        }
+        perror("Errore nella send");
+        close(socket);
+        pthread_exit(NULL);
+    }
+
+    if (protocol == TEXT)
+    {                                                                   
+        do {                                                                // invio una stringa: potrebbero servirmi più send
+            ret = send(socket, (char*)(buffer) + byte_sent, len - byte_sent, MSG_NOSIGNAL);
+            if (ret == -1) {
+                if (p != NULL) {
+                    player_logout(p->name);
+                    refresh_screen();
+                }
+                perror("Errore nella send");
+                close(socket);
+                pthread_exit(NULL);
+            }   
+
+            byte_sent += ret;
+        } while (byte_sent < len);                                          // continuo a fare send fino a quando non ho inviato tutti e 'len' i byte
+    }
+    else if (protocol == BINARY)
+    {
+        ret = send(socket, (int*)buffer, sizeof(int), MSG_NOSIGNAL);        // invio un intero: sono sicuro che non é necessaria più di una send
+        if (ret == -1) {
+            if (p != NULL) {
+                player_logout(p->name);
+                refresh_screen();
+            }
+            perror("Errore nella send");
+            close(socket);
+            pthread_exit(NULL);
+        } 
+    } 
+}
+
+// Riceve sul socket 'socket' un buffer 'buffer' lungo al massimo 'max_len' byte utilizzando il protocollo 'protocol'
+// In caso di errore effettua il logout del player in modo che questo possa poi ricollegarsi.
+void sv_recv(int socket, void* buffer, int max_len, net_protocol protocol, player* p)
+{
+    int msg_len;
+    int ret, byte_read = 0;
+
+	ret = recv(socket, &msg_len, sizeof(msg_len), 0);                       // ricevo la dimesione del messaggio successivo
+    if (ret == -1) {
+        if (p != NULL) {
+            player_logout(p->name);
+            refresh_screen();
+        }
+        perror("Errore nella recv");
+        close(socket);
+        pthread_exit(NULL);
+    }
+    if (ret == 0) {                                                     
+        if (p != NULL) {
+            player_logout(p->name);
+            refresh_screen();
+        }
+        fprintf(stderr, "Client '%s' disconnesso\n", p->name);
+        close(socket);
+        pthread_exit(NULL);
+    }
+    
+    msg_len = ntohl(msg_len);                                               // converto la dimesione a formato host
+    
+    // Non gestisco il caso di errore msg_len > max_len: sono sicuro 
+    // che il buffer sarà correttamente dimensionato ad ogni chiamata
+
+    if (protocol == TEXT)
+    {
+        do {                                                                // ricevo una stringa: potrebbero servirmi più recv
+		    ret = recv(socket, (char*)(buffer) + byte_read, msg_len - byte_read, 0);
+            if (ret == -1) {
+                if (p != NULL) {
+                    player_logout(p->name);
+                    refresh_screen();
+                }
+                perror("Errore nella recv");
+                close(socket);
+                pthread_exit(NULL);
+            }
+            if (ret == 0) {
+                if (p != NULL) {
+                    player_logout(p->name);
+                    refresh_screen();
+                }
+                fprintf(stderr, "Client '%s' disconnesso\n", p->name);
+                close(socket);
+                pthread_exit(NULL);
+            }       
+            
+            byte_read += ret;
+	    } while(byte_read < msg_len);                                       // continuo a fare recv fino a quando non ho ricevuto tutti e 'msg_len' i byte
+    }
+    else if (protocol == BINARY)
+    {
+        ret = recv(socket, (int*)buffer, sizeof(int), 0);                   // ricevo un intero: sono sicuro che non é necessaria più di una recv
+        if (ret == -1) {
+            if (p != NULL) {
+                player_logout(p->name);
+                refresh_screen();
+            }
+            perror("Errore nella recv");
+            close(socket);
+            pthread_exit(NULL);
+        }
+        if (ret == 0) {
+            if (p != NULL) {
+                player_logout(p->name);
+                refresh_screen();
+            }
+            fprintf(stderr, "Client '%s' disconnesso\n", p->name);
+            close(socket);
+            pthread_exit(NULL);
+        } 
+    }
+}

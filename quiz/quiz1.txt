@@ -1,11 +1,11 @@
 Sport
-Domanda1
-Risposta1
-Domanda2
-Risposta2
-Domanda3
-Risposta3
-Domanda4
-Risposta4
-Domanda5
-Risposta5
+Qual è il numero massimo di set nel tennis?
+5
+Qual è il paese d'origine del rugby?
+Inghilterra
+Qual è la squadra piú vincente della storia in Formula 1?
+Ferrari
+Qual è lo sport di Michael Phelps?
+Nuoto
+Quanti inning ha una partita di baseball?
+9

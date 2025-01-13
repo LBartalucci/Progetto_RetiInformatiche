@@ -1,11 +1,11 @@
 Geografia
-Domanda1
-Risposta1
-Domanda2
-Risposta2
-Domanda3
-Risposta3
-Domanda4
-Risposta4
-Domanda5
-Risposta5
+Quale paese ha la maggiore popolazione al mondo?
+Cina
+In quale continente si trova il deserto del Gobi?
+Asia
+Qual è la capitale dell'Azerbajan?
+Baku
+Qual è l’isola più grande del mondo?
+Groenlandia
+Quale lago è il più profondo del mondo?
+Bajkal

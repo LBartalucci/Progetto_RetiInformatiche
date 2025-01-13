@@ -1,11 +1,11 @@
 Storia
-Domanda1
-Risposta1
-Domanda2
-Risposta2
-Domanda3
-Risposta3
-Domanda4
-Risposta4
-Domanda5
-Risposta5
+Quale faraone ha fatto costruire la Grande Sfinge?
+Chefren
+In quale anno Cristoforo Colombo ha scoperto l'America?
+1492
+In quale città è nata la democrazia?
+Atene
+In quale anno è stata presa la Bastiglia?
+1789
+Chi ha guidato la Rivoluzione d'Ottobre?
+Lenin

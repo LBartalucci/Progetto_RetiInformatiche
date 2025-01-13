@@ -4,8 +4,8 @@ CFLAGS = -Wall -g
 OBJ_DIR = obj
 
 # File sorgenti
-CLIENT_SOURCES = client.c modclient/libclient.c modshared/libshared.c
-SERVER_SOURCES = server.c modserver/libserver.c modshared/libshared.c
+CLIENT_SOURCES = client.c modclient/libclient.c 
+SERVER_SOURCES = server.c modserver/libserver.c 
 
 # File oggetto
 CLIENT_OBJECTS = $(CLIENT_SOURCES:%.c=$(OBJ_DIR)/%.o)

@@ -29,11 +29,12 @@ int main(int argc, char *argv[])
         exit(EXIT_FAILURE);
     }
 
-    printf( "            Trivia Quiz            \n"
+    printf( BIG_SEPARATOR
+            "|           Trivia Quiz            |\n"
             BIG_SEPARATOR
-            "Menù:\n"
-            "1 - Comincia una sessione di Trivia\n"
-            "2 - Esci\n"
+            "Menù:                               \n"
+            "1 - Comincia una sessione di Trivia \n"
+            "2 - Esci                            \n"
             BIG_SEPARATOR);
     
     // chiedo all'utente di scegliere un opzione fino a quando non ne inserisce una valida
@@ -72,17 +73,17 @@ int main(int argc, char *argv[])
         printf("Inserisci il tuo nickname: ");
         inputline(buffer, MAX_NAME_LEN);
 
-        my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);   // comunico il nickname scelto dall'utente
-        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);         // attendo un feedback dal server
+        cl_send(client_sd, buffer, strlen(buffer) + 1, TEXT);   // comunico il nickname scelto dall'utente
+        cl_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);         // attendo un feedback dal server
     } while (check_feedback(buffer) < 0);                       // controllo di avere l'ok del server
     
     // login completato: il server comunica quanti temi disponibili ho 
-    my_recv(client_sd, &theme_count, sizeof(int), BINARY);      
+    cl_recv(client_sd, &theme_count, sizeof(int), BINARY);      
 
     // ciclicamente: ricevo i temi disponibili, l'utente ne sceglie uno, l'utente ci gioca
     while (1)
     {
-        my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);     // ricevo i temi disponibili
+        cl_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);     // ricevo i temi disponibili
 
         // il server comunica che ho esaurito i temi: termino il programma
         if (strcmp(buffer, "TEMI ESAURITI") == 0)          
@@ -103,8 +104,8 @@ int main(int argc, char *argv[])
             inputline(buffer, BUFFER_SIZE);
             theme_choice = atoi(buffer);                    //converto da stringa a intero
             
-            my_send(client_sd, &theme_choice, sizeof(int), BINARY);     // comunico il tema scelto  
-            my_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);             // attendo un feedback dal server
+            cl_send(client_sd, &theme_choice, sizeof(int), BINARY);     // comunico il tema scelto  
+            cl_recv(client_sd, buffer, MAX_LINE_LEN, TEXT);             // attendo un feedback dal server
         } while(check_feedback(buffer) < 0);                            // controllo di avere l'ok del server
 
         printf(BIG_SEPARATOR);
@@ -112,6 +113,9 @@ int main(int argc, char *argv[])
         // ho il tema a cui l'utente vuole giocare: iniziamo il quiz
         start_quiz();                     
         printf(BIG_SEPARATOR);
+
+        // aspetto un secondo per dare modo all'utente di vedere l'esito dell'ultima domanda
+        sleep(1);
 
         // pulisco il terminale
         system("clear");
@@ -125,16 +129,16 @@ void start_quiz(){
     int question_count, i = 0;
 
     // il server comunica il numero di domande previste da questo tema
-    my_recv(client_sd, &question_count, sizeof(int), BINARY);    
+    cl_recv(client_sd, &question_count, sizeof(int), BINARY);    
 
     while (i < question_count) 
     {
-        my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);          // ricevo la domanda numero 'i' dal server
+        cl_recv(client_sd, buffer, BUFFER_SIZE, TEXT);          // ricevo la domanda numero 'i' dal server
         printf("Domanda: %s\n\nRisposta: ", buffer);
         inputline(buffer, BUFFER_SIZE);                         // chiedo all'utente la sua risposta
 
         // invio al server la risposta dell'utente 
-        my_send(client_sd, buffer, strlen(buffer) + 1, TEXT);   
+        cl_send(client_sd, buffer, strlen(buffer) + 1, TEXT);   
         
         // l'utente ha digitato show score: il server lo sà e mi comunica le classifiche
         if (strcmp(buffer, "show score") == 0)                     
@@ -143,7 +147,7 @@ void start_quiz(){
             printf(SMALL_SEPARATOR);
             for (j = 0; j < theme_count; ++j)                  // ricevo, per ogni tema, la sua classifica  
             {
-                my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);  
+                cl_recv(client_sd, buffer, BUFFER_SIZE, TEXT);  
                 printf( "%s\n", buffer);
             }
             printf(SMALL_SEPARATOR);
@@ -161,7 +165,7 @@ void start_quiz(){
             exit(EXIT_SUCCESS);                                  
         }
 
-        my_recv(client_sd, buffer, BUFFER_SIZE, TEXT);         // ricevo l'esito della risposta del client
+        cl_recv(client_sd, buffer, BUFFER_SIZE, TEXT);         // ricevo l'esito della risposta del client
         printf("\n%s\n", buffer);                               
 
         ++i;                                                   // passo alla domanda successiva                                                  
