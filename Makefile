@@ -1,8 +1,8 @@
 # Compilatore
 CC = gcc
 
-# Flag
-CFLAGS = -Wall -g
+# Flags
+CFLAGS = -Wall 
 
 # Directory con file oggetto
 OBJ_DIR = obj
